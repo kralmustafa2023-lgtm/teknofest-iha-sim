@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TEKNOFEST Sabit Kanat İHA - Tasarım</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1418;color:#e8edf0;font:13px/1.45 system-ui,Segoe UI,sans-serif;overflow:hidden}
+  #c{position:fixed;inset:0}
+  .panel{position:fixed;top:12px;left:12px;width:330px;max-height:calc(100% - 24px);overflow:auto;background:rgba(15,20,24,.88);border:1px solid #2a343b;padding:14px 16px}
+  h1{font-size:15px;margin:0 0 8px}
+  h2{font-size:12px;margin:14px 0 4px;color:#e0a458;text-transform:uppercase;letter-spacing:.06em}
+  table{border-collapse:collapse;width:100%}
+  td{padding:2px 0;border-bottom:1px solid #1f282e}
+  td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+  .btns{position:fixed;right:12px;top:12px;display:flex;gap:6px}
+  button{background:#1b242a;color:#e8edf0;border:1px solid #34424b;padding:8px 12px;cursor:pointer;font:inherit}
+  button.on{background:#e0a458;color:#111}
+  .ok{color:#7fd19a}.warn{color:#f08a5d}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="panel" id="panel"></div>
+<div class="btns">
+  <button id="bFly">Uçuş modu</button>
+  <button id="bWire">Tel kafes</button>
+  <button id="bExp">GLB indir</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
+
+/* ============ 1) TASARIM PARAMETRELERİ (SI) ============ */
+const P = {
+  g: 9.81, rho: 1.225,
+  span: 1.80, rootChord: 0.24, tipChord: 0.14, dihedralDeg: 3,
+  incidenceDeg: 2, tipTwistDeg: -2,
+  clmax: 1.35,            // NACA 2412 + flap'siz, Re~2e5 için tutucu değer
+  cd0: 0.032,             // gövde+kanat+kuyruk+iniş takımı tahmini
+  eOsw: 0.85,
+  fusLen: 1.15, fusH: 0.13, fusW: 0.115,
+  tailArm: 0.62,          // kanat 1/4 MAC -> yatay kuyruk 1/4 MAC
+  vh: 0.50, vv: 0.040,    // kuyruk hacim katsayıları
+  propD: 0.254, propPitch: 0.152, // 10x6 inç
+  battWh: 59.2, battUsable: 0.8, etaProp: 0.62, etaMotor: 0.85,
+  targetSM: 0.10,
+};
+
+/* ============ 2) AERODİNAMİK HESAPLAR ============ */
+const S = P.span*(P.rootChord+P.tipChord)/2;
+const AR = P.span*P.span/S;
+const taper = P.tipChord/P.rootChord;
+const mac = (2/3)*P.rootChord*(1+taper+taper*taper)/(1+taper);
+const yMac = (P.span/6)*(1+2*taper)/(1+taper);
+const aW = 2*Math.PI*AR/(2+Math.sqrt(4+AR*AR));          // 1/rad (Helmbold)
+const St = P.vh*mac*S/P.tailArm;
+const bt = Math.sqrt(St*4.2);                              // AR_t ~ 4.2
+const ct = St/bt;
+const ARt = bt*bt/St;
+const aT = 2*Math.PI*ARt/(2+Math.sqrt(4+ARt*ARt));
+const dEps = 2*aW/(Math.PI*AR);
+const Sv = P.vv*P.span*S/P.tailArm;
+const bv = 0.17; const cvAvg = Sv/bv;
+
+/* ============ 3) KÜTLE BÜTÇESİ (kg, burundan x konumu m) ============ */
+// Kanat konumu CG ile statik marjini tutturmak için çözülür; kanat kütlesi onun çevresinde.
+const comp = [
+  {n:'Motor + ESC kablolama', m:0.185, x:0.03},
+  {n:'Pervane + spinner',     m:0.025, x:0.00},
+  {n:'ESC 40A',               m:0.040, x:0.14},
+  {n:'Batarya 4S 4000 mAh',   m:0.330, x:null, tune:true},
+  {n:'Otopilot + GPS + PDB',  m:0.120, x:0.42},
+  {n:'Alıcı + telemetri',     m:0.045, x:0.36},
+  {n:'Kamera (gimbalsız)',    m:0.070, x:0.10},
+  {n:'Servo x4 (kanat+kuyruk)',m:0.060,x:null, servo:true},
+  {n:'Gövde (EPP + karbon)',  m:0.260, x:0.55},
+  {n:'Kanat (EPP + karbon spar)',m:0.330,x:null, wing:true},
+  {n:'Kuyruk takımı',         m:0.095, x:P.fusLen-0.05},
+  {n:'İniş takımı + bağlantı',m:0.055, x:null, gear:true},
+];
+function solve(wingLE){
+  // wingLE: burundan kanat kökü hücum kenarı
+  const xMacLE = wingLE + Math.tan(0)*yMac + 0;         // dikdörtgen önü için kök LE sabit kabul (düz LE değil, bkz. sweep yok)
+  const xAC = wingLE + 0.25*mac;
+  const xT = xAC + P.tailArm;
+  const xTail = xT;
+  let M=0, Mx=0;
+  const list = comp.map(c=>{
+    let x=c.x;
+    if(c.wing) x = wingLE + 0.40*P.rootChord;
+    if(c.servo) x = (wingLE+0.55*P.rootChord)*0.6 + xTail*0.4;
+    if(c.gear) x = wingLE + 0.15;
+    if(c.tune) x = c.xTune ?? 0.28;
+    return {...c,x};
+  });
+  list.forEach(c=>{M+=c.m; Mx+=c.m*c.x;});
+  return {list, M, xcg: Mx/M, xAC, xTail};
+}
+function staticMargin(wingLE, battX){
+  comp.find(c=>c.tune).xTune = battX;
+  const s = solve(wingLE);
+  const eta = 0.9;
+  const k = eta*aT*(St/S)*(1-dEps);
+  const xNP = (aW*s.xAC + k*s.xTail)/(aW+k);
+  const xMACle = wingLE + 0; // MAC öne bağlı olarak hücum kenarı yaklaşık kök LE (sweep=0 ana çizgi)
+  return {sm:(xNP - s.xcg)/mac, xNP, ...s};
+}
+// Batarya x konumunu [0.05..0.45] arası tara, wingLE'yi SM=%10 olana kadar çöz.
+let battX = 0.26, wingLE = 0.32;
+for(let it=0; it<60; it++){
+  let lo=0.15, hi=0.6;
+  for(let i=0;i<40;i++){
+    const mid=(lo+hi)/2; const r=staticMargin(mid,battX);
+    if(r.sm>P.targetSM) hi=mid; else lo=mid;   // kanat arkaya gidince NP, CG'den daha çok kayar -> SM artar
+  }
+  wingLE=(lo+hi)/2;
+}
+const R = staticMargin(wingLE, battX);
+const W = R.M*P.g;
+const vStall = Math.sqrt(2*W/(P.rho*S*P.clmax));
+const vCruise = 15;
+const CLc = 2*W/(P.rho*S*vCruise*vCruise);
+const k = 1/(Math.PI*P.eOsw*AR);
+const CDc = P.cd0 + k*CLc*CLc;
+const LDc = CLc/CDc;
+const Dc = 0.5*P.rho*vCruise*vCruise*S*CDc;
+const Pshaft = Dc*vCruise/P.etaProp;
+const Pelec = Pshaft/P.etaMotor + 6;      // +aviyonik
+const endur = P.battWh*P.battUsable/Pelec*60;
+const vBest = Math.sqrt(2*W/(P.rho*S)*Math.sqrt(k/P.cd0));
+const LDmax = 1/(2*Math.sqrt(P.cd0*k));
+// Statik itki ~ 10x6 4S: ~ 18 N ölçümlerde tipik; burada güvenli kabul
+const Tstatic = 14;
+const twr = Tstatic/W;
+const vExit = P.propPitch*(4*3.7*1000/60)*0.8*0.85/1; // yaklaşık (3.7V*4 x 1000Kv hücre başına) - bilgi amaçlı
+const climbROC = (Tstatic*0.7 - Dc)*vCruise/W;   // yaklaşık, 0.7 itki düşüşü uçuşta
+const turnR = (v,bank)=> v*v/(P.g*Math.tan(bank*Math.PI/180));
+const nMax = 1/Math.cos(45*Math.PI/180);
+const vStall45 = vStall*Math.sqrt(nMax);
+
+/* ============ 4) PANEL ============ */
+const f=(x,n=2)=>x.toFixed(n);
+const row=(a,b,cls='')=>`<tr><td>${a}</td><td class="${cls}">${b}</td></tr>`;
+document.getElementById('panel').innerHTML = `
+<h1>Sabit kanat İHA — "Şahin-1"</h1>
+<div>Klasik konfigürasyon, 1 motor itici, alçak-orta kanat, EPP + karbon spar</div>
+<h2>Geometri</h2><table>
+${row('Kanat açıklığı',f(P.span)+' m')}
+${row('Kök / uç veter',f(P.rootChord)+' / '+f(P.tipChord)+' m')}
+${row('Kanat alanı',f(S,3)+' m²')}
+${row('Narinlik (AR)',f(AR,1))}
+${row('MAC',f(mac,3)+' m')}
+${row('Yatay kuyruk',f(bt,2)+' x '+f(ct,3)+' m ('+f(St,3)+' m²)')}
+${row('Dikey kuyruk',f(Sv,3)+' m²')}
+${row('Gövde uzunluğu',f(P.fusLen)+' m')}
+${row('Kanat kök LE konumu',f(R.wingLE??wingLE,3)+' m')}
+</table>
+<h2>Kütle ve denge</h2><table>
+${row('Toplam kütle',f(R.M,2)+' kg ('+f(W,1)+' N)', R.M<4?'ok':'warn')}
+${row('Kanat yüklemesi',f(R.M/S,2)+' kg/m²')}
+${row('CG (burundan)',f(R.xcg,3)+' m')}
+${row('Nötr nokta',f(R.xNP,3)+' m')}
+${row('Statik marj',f(R.sm*100,1)+' % MAC', R.sm>0.05&&R.sm<0.2?'ok':'warn')}
+</table>
+<h2>Performans (ISA deniz seviyesi)</h2><table>
+${row('Stall hızı (CLmax '+P.clmax+')',f(vStall,1)+' m/s ('+f(vStall*3.6,0)+' km/s)')}
+${row('Seyir hızı',vCruise+' m/s, CL='+f(CLc,2))}
+${row('Seyirde L/D',f(LDc,1))}
+${row('Maks L/D',f(LDmax,1)+' @ '+f(vBest,1)+' m/s')}
+${row('Seyir itkisi',f(Dc,2)+' N')}
+${row('Seyir elektrik gücü',f(Pelec,0)+' W')}
+${row('Dayanıklılık (4S 4000mAh)',f(endur,0)+' dk', endur>20?'ok':'warn')}
+${row('İtki/ağırlık (statik)',f(twr,2), twr>0.5?'ok':'warn')}
+${row('Tırmanma (yaklaşık)',f(climbROC,1)+' m/s')}
+${row('45° yatışta dönüş yarıçapı',f(turnR(vCruise,45),0)+' m')}
+${row('45° yatışta stall',f(vStall45,1)+' m/s')}
+</table>
+<h2>Motor / güç grubu</h2><table>
+${row('Motor','2826, ~1000 Kv')}
+${row('Pervane','10x6 inç')}
+${row('Batarya','4S 4000 mAh LiPo')}
+${row('ESC','40 A')}
+</table>
+<h2>Kütle bütçesi</h2><table>
+${R.list.map(c=>row(c.n,f(c.m*1000,0)+' g @ '+f(c.x,2)+' m')).join('')}
+</table>
+<h2>Notlar</h2>
+<div>Hesaplar ön tasarım düzeyindedir: Helmbold kanat eğimi, tutucu CD0, sabit pervane verimi. Raporda kendi hesaplarınızla ve XFLR5 / bench testiyle doğrulayın. Şartname limiti bilinmiyor, 4 kg varsayıldı.</div>
+`;
+
+/* ============ 5) SAHNE ============ */
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0f1418);
+scene.fog=new THREE.Fog(0x0f1418,6,18);
+const camera=new THREE.PerspectiveCamera(40,1,0.01,100);
+camera.position.set(1.6,0.9,1.8);
+const controls=new OrbitControls(camera,canvas);
+controls.target.set(0.5,0,0);
+controls.enableDamping=true;
+
+scene.add(new THREE.HemisphereLight(0xbfd4e6,0x20262b,0.9));
+const sun=new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(2,3.5,1.5); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-2,right:2,top:2,bottom:-2,near:.1,far:10});
+scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:0x1a2228,roughness:1}));
+ground.rotation.x=-Math.PI/2; ground.position.y=-0.24; ground.receiveShadow=true; scene.add(ground);
+const grid=new THREE.GridHelper(20,40,0x2a343b,0x1c252b); grid.position.y=-0.239; scene.add(grid);
+
+const mats={
+  epp:new THREE.MeshStandardMaterial({color:0xe9e6dd,roughness:.85}),
+  eppTop:new THREE.MeshStandardMaterial({color:0xe4572e,roughness:.7}),
+  carbon:new THREE.MeshStandardMaterial({color:0x1b1d1f,roughness:.35,metalness:.4}),
+  metal:new THREE.MeshStandardMaterial({color:0x8f979c,roughness:.35,metalness:.85}),
+  black:new THREE.MeshStandardMaterial({color:0x111,roughness:.5}),
+  prop:new THREE.MeshStandardMaterial({color:0x151515,roughness:.5,side:THREE.DoubleSide}),
+  glass:new THREE.MeshStandardMaterial({color:0x223344,roughness:.1,metalness:.6}),
+  stripe:new THREE.MeshStandardMaterial({color:0xf4b942,roughness:.6}),
+};
+const plane=new THREE.Group(); scene.add(plane);
+const bodyGroup=new THREE.Group(); plane.add(bodyGroup);
+// Eksenler: +X burun, +Y yukarı, +Z sağ kanat. Orijin: burun ucu.
+
+// NACA 4-haneli
+function naca(m,p,t,n=28){
+  const up=[],lo=[];
+  for(let i=0;i<=n;i++){
+    const b=i/n, x=0.5*(1-Math.cos(Math.PI*b));
+    const yt=5*t*(0.2969*Math.sqrt(x)-0.1260*x-0.3516*x*x+0.2843*x**3-0.1036*x**4);
+    let yc,dy;
+    if(x<p){yc=m/(p*p)*(2*p*x-x*x);dy=2*m/(p*p)*(p-x);}
+    else{yc=m/((1-p)**2)*((1-2*p)+2*p*x-x*x);dy=2*m/((1-p)**2)*(p-x);}
+    const th=Math.atan(dy);
+    up.push([x-yt*Math.sin(th),yc+yt*Math.cos(th)]);
+    lo.push([x+yt*Math.sin(th),yc-yt*Math.cos(th)]);
+  }
+  // kapalı kontur: üst LE->TE, alt TE->LE
+  return [...up, ...lo.reverse().slice(1)];
+}
+// Yüzey loft: kesitler dizisi [{pos:Vector3(LE), chord, twist(rad), prof}]
+function loft(sections, mat){
+  const pos=[]; const idx=[];
+  const N=sections[0].prof.length;
+  sections.forEach(s=>{
+    s.prof.forEach(([px,py])=>{
+      let x=(px-0.25)*s.chord, y=py*s.chord;
+      const c=Math.cos(s.twist), sn=Math.sin(s.twist);
+      const xr=x*c+y*sn, yr=-x*sn+y*c;
+      const v=new THREE.Vector3(xr+0.25*s.chord,yr,0).add(s.pos);
+      pos.push(v.x,v.y,v.z);
+    });
+  });
+  for(let i=0;i<sections.length-1;i++){
+    for(let j=0;j<N-1;j++){
+      const a=i*N+j,b=(i+1)*N+j,c=(i+1)*N+j+1,d=i*N+j+1;
+      idx.push(a,b,d,b,c,d);
+    }
+  }
+  // uç kapakları
+  const cap=(base,flip)=>{for(let j=1;j<N-2;j++){flip?idx.push(base,base+j+1,base+j):idx.push(base,base+j,base+j+1);}};
+  cap(0,false); cap((sections.length-1)*N,true);
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,mat); m.castShadow=m.receiveShadow=true; return m;
+}
+
+/* --- KANAT --- */
+const wingProf=naca(0.02,0.4,0.12);
+const dih=P.dihedralDeg*Math.PI/180;
+const wingRootX = wingLE;
+const wingY = -0.015;         // orta-alçak kanat: gövde ekseninin biraz altı
+function wingSide(sign){
+  const secs=[]; const ns=14;
+  for(let i=0;i<=ns;i++){
+    const t=i/ns, z=t*P.span/2;
+    const ch=P.rootChord+(P.tipChord-P.rootChord)*t;
+    // hücum kenarı çizgisi: 1/4 veter çizgisi düz (sweep 0) -> LE öne/arka kayar
+    const leX=wingRootX + 0.25*(P.rootChord-ch);
+    secs.push({
+      pos:new THREE.Vector3(leX,wingY+Math.tan(dih)*z,sign*z),
+      chord:ch, prof:wingProf,
+      twist:(P.incidenceDeg + P.tipTwistDeg*t)*Math.PI/180*-1,
+    });
+  }
+  // loft x yönünde chord kullanır; z eksenli kesit için üret
+  const m=loft(secs.map(s=>({...s,pos:s.pos})),mats.epp);
+  return m;
+}
+// kesit düzlemi XY, açıklık Z: loft doğrudan bunu verir
+const wR=wingSide(1), wL=wingSide(-1);
+wR.material=mats.epp; wL.material=mats.epp;
+bodyGroup.add(wR,wL);
+// Üst yüzey renk bandı (hücum kenarı): ince şerit
+function wingTape(sign){
+  const secs=[]; const ns=14;
+  for(let i=0;i<=ns;i++){
+    const t=i/ns,z=t*P.span/2;
+    const ch=P.rootChord+(P.tipChord-P.rootChord)*t;
+    const leX=wingRootX+0.25*(P.rootChord-ch);
+    secs.push({pos:new THREE.Vector3(leX,wingY+Math.tan(dih)*z+0.0015,sign*z),chord:ch*0.22,prof:naca(0.02,0.4,0.125).slice(0,29),twist:(P.incidenceDeg+P.tipTwistDeg*t)*Math.PI/180*-1});
+  }
+  // basit: ince şeritler yerine yalnız üst yüzey kısmı çizmek yerine dekoratif çizgi
+  return null;
+}
+
+// Kanat sparı (karbon boru) görseli
+{
+  const spar=new THREE.Mesh(new THREE.CylinderGeometry(0.006,0.006,P.span*0.97,12),mats.carbon);
+  spar.rotation.x=Math.PI/2;
+  spar.position.set(wingRootX+0.27*P.rootChord,wingY+0.004,0);
+  // dihedral için iki parça
+  const L=P.span/2*0.97/Math.cos(dih);
+  const sp=(s)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(0.0055,0.0055,L,12),mats.carbon);
+    m.rotation.x=Math.PI/2; m.rotation.y=0; m.rotation.x=Math.PI/2 - s*dih; m.position.set(wingRootX+0.27*P.rootChord-0.04*(taper), wingY+Math.sin(dih)*L/2, s*Math.cos(dih)*L/2); return m;};
+  // sağ=+1 sol=-1
+  bodyGroup.add(sp(1),sp(-1));
+}
+// Aileronlar (görsel menteşe çizgisi + yüzey)
+function aileron(sign){
+  const z0=0.30*P.span/2, z1=0.96*P.span/2; const x=(z)=>wingRootX+0.25*(P.rootChord-(P.rootChord+(P.tipChord-P.rootChord)*(z/(P.span/2))));
+  const secs=[];
+  const ns=4;
+  for(let i=0;i<=ns;i++){
+    const z=z0+(z1-z0)*i/ns, t=z/(P.span/2);
+    const ch=P.rootChord+(P.tipChord-P.rootChord)*t;
+    const chA=ch*0.28;
+    secs.push({pos:new THREE.Vector3(wingRootX+0.25*(P.rootChord-ch)+ch-chA+0.0008,wingY+Math.tan(dih)*z+0.0035,sign*z),
+      chord:chA,prof:naca(0,0,0.045,10),twist:(P.incidenceDeg+P.tipTwistDeg*t)*Math.PI/180*-1});
+  }
+  const m=loft(secs,mats.eppTop); return m;
+}
+bodyGroup.add(aileron(1),aileron(-1));
+
+/* --- GÖVDE --- */
+function fuselage(){
+  const L=P.fusLen, N=34, M=24;
+  const pos=[],idx=[];
+  const prof=(u)=>{ // u:0..1 burun->kuyruk, dönen eliptik yarıçaplar
+    let hy,hz;
+    if(u<0.15){const s=u/0.15; const e=Math.sqrt(1-(1-s)*(1-s)); hy=P.fusH/2*(0.35+0.65*e); hz=P.fusW/2*(0.35+0.65*e);}
+    else if(u<0.5){hy=P.fusH/2; hz=P.fusW/2;}
+    else {const s=(u-0.5)/0.5; const k=1-0.88*Math.pow(s,1.5); hy=P.fusH/2*k; hz=P.fusW/2*k;}
+    // kuyruğa doğru gövde ekseni hafif yukarı
+    const yoff = u>0.5 ? Math.pow((u-0.5)/0.5,2)*0.025 : 0;
+    return {hy,hz,yoff};
+  };
+  for(let i=0;i<=N;i++){
+    const u=i/N, x=u*L, p=prof(u);
+    for(let j=0;j<=M;j++){
+      const a=j/M*Math.PI*2;
+      pos.push(x, Math.sin(a)*p.hy+p.yoff, Math.cos(a)*p.hz);
+    }
+  }
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){
+    const a=i*(M+1)+j,b=(i+1)*(M+1)+j,c=(i+1)*(M+1)+j+1,d=i*(M+1)+j+1;
+    idx.push(a,b,d,b,c,d);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setIndex(idx); g.computeVertexNormals();
+  const m=new THREE.Mesh(g,mats.epp); m.castShadow=m.receiveShadow=true; return m;
+}
+bodyGroup.add(fuselage());
+// Üst kapak (batarya kapağı) çizgisi
+const hatch=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.004,P.fusW*0.7),mats.eppTop);
+hatch.position.set(0.30,P.fusH/2-0.001,0); bodyGroup.add(hatch);
+// Kamera
+const cam=new THREE.Mesh(new THREE.CylinderGeometry(0.013,0.013,0.025,16),mats.black);
+cam.rotation.z=Math.PI/2; cam.position.set(0.11,-P.fusH/2+0.004,0); bodyGroup.add(cam);
+// Kanopi / aviyonik kapağı
+const dome=new THREE.Mesh(new THREE.SphereGeometry(0.04,20,12,0,Math.PI*2,0,Math.PI/2),mats.glass);
+dome.scale.set(1.6,0.6,0.9); dome.position.set(0.50,P.fusH/2-0.005,0); bodyGroup.add(dome);
+// GPS pucku
+const gps=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.02,0.006,20),mats.black);
+gps.position.set(0.58,P.fusH/2+0.001,0); bodyGroup.add(gps);
+
+/* --- MOTOR + PERVANE --- */
+const motor=new THREE.Group();
+const mBell=new THREE.Mesh(new THREE.CylinderGeometry(0.0145,0.0145,0.032,24),mats.metal);
+mBell.rotation.z=Math.PI/2; mBell.position.set(-0.016,0,0);
+const mCone=new THREE.Mesh(new THREE.ConeGeometry(0.0165,0.03,24),mats.black);
+mCone.rotation.z=-Math.PI/2; mCone.position.set(-0.047,0,0);
+motor.add(mBell,mCone);
+bodyGroup.add(motor);
+const propG=new THREE.Group(); propG.position.set(-0.06,0,0);
+function blade(){
+  const sh=new THREE.Shape(); const r=P.propD/2;
+  sh.moveTo(0.012,-0.006);
+  sh.bezierCurveTo(0.05,-0.014,0.09,-0.018,r,-0.004);
+  sh.lineTo(r,0.004); sh.bezierCurveTo(0.09,0.014,0.05,0.012,0.012,0.006); sh.closePath();
+  const g=new THREE.ShapeGeometry(sh,12);
+  // twist: hatve açısı kökte yüksek uçta düşük
+  const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const r0=p.getX(i); const ang=Math.atan(P.propPitch/(2*Math.PI*Math.max(r0,0.03)));
+    const z=p.getY(i);
+    p.setZ(i, z*Math.sin(ang)); p.setY(i, z*Math.cos(ang));
+  }
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g,mats.prop); m.castShadow=true; return m;
+}
+for(let k=0;k<2;k++){
+  const b=blade(); b.rotation.x=0; b.rotation.y=k*Math.PI; 
+  // Bıçak yarıçap boyunca Z'ye uzanmalı; ShapeGeometry X boyunca -> döndür
+  const holder=new THREE.Group(); holder.add(b);
+  holder.rotation.y=Math.PI/2; holder.rotation.x=k*Math.PI;
+  propG.add(holder);
+}
+const spinner=new THREE.Mesh(new THREE.ConeGeometry(0.02,0.045,24),mats.metal);
+spinner.rotation.z=Math.PI/2; spinner.position.set(-0.0225,0,0);
+propG.add(spinner);
+bodyGroup.add(propG);
+
+/* --- KUYRUK --- */
+const xT=R.xTail;
+const tailY=0.015+0.0*P.fusH;
+const hProf=naca(0,0,0.09,14);
+function htail(sign){
+  const secs=[];const ns=5;
+  for(let i=0;i<=ns;i++){
+    const t=i/ns;
+    const ch=ct*(1-0.35*t);
+    secs.push({pos:new THREE.Vector3(xT-0.25*ct+0.25*(ct-ch),tailY,sign*t*bt/2),chord:ch,prof:hProf,twist:-0.01});
+  }
+  return loft(secs,mats.epp);
+}
+bodyGroup.add(htail(1),htail(-1));
+// Elevatör
+function elev(sign){
+  const secs=[];const ns=4;
+  for(let i=0;i<=ns;i++){
+    const t=0.05+0.9*i/ns; const ch=ct*(1-0.35*t); const ce=ch*0.35;
+    secs.push({pos:new THREE.Vector3(xT-0.25*ct+0.25*(ct-ch)+ch-ce+0.0005,tailY+0.002,sign*t*bt/2),chord:ce,prof:naca(0,0,0.05,10),twist:0});
+  }
+  return loft(secs,mats.eppTop);
+}
+bodyGroup.add(elev(1),elev(-1));
+// Dikey kuyruk
+{
+  const secs=[];const ns=6;
+  const vProf=naca(0,0,0.09,14);
+  const root=cvAvg*1.15, tip=cvAvg*0.7;
+  for(let i=0;i<=ns;i++){
+    const t=i/ns; const ch=root+(tip-root)*t;
+    secs.push({pos:new THREE.Vector3(xT-0.25*ct+0.6*root-0.6*ch -0.03*t -0.0, tailY+t*bv, 0),chord:ch,prof:vProf,twist:0});
+  }
+  // dikey için: kesit XY, açıklık Y. loft yalnızca z'de çıkar; bu yüzden elle dönüştür
+  const m=loft(secs.map(s=>({...s,pos:new THREE.Vector3(s.pos.x,s.pos.y,0)})),mats.epp);
+  // loft kesiti XY'de olduğundan ince yüzey Y yönünde -> kalınlık Y olur; döndürmek gerekir:
+  const g=m.geometry; const p=g.attributes.position;
+  for(let i=0;i<p.count;i++){ const y=p.getY(i), x=p.getX(i);}
+  m.geometry=g;
+  // Gövde ekseninde, kalınlık ekseni Z olacak şekilde çevir: X-Y düzlemi korunur, Z kalınlık
+  const rot=new THREE.Matrix4();
+  // her köşe için (x, y_k, z) -> (x, yspan, thickness)
+  const pos2=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+    const sec=Math.floor(i/hProf.length); const t=sec/ns;
+    const th=p.getY(i)-(tailY+t*bv);   // profil kalınlığı (y offset)
+    pos2[i*3]=p.getX(i); pos2[i*3+1]=tailY+t*bv; pos2[i*3+2]=th;
+  }
+  g.setAttribute('position',new THREE.BufferAttribute(pos2,3)); g.computeVertexNormals();
+  bodyGroup.add(m);
+  // dümen
+  const rud=new THREE.Mesh(new THREE.BoxGeometry(root*0.3,bv*0.92,0.004),mats.eppTop);
+  rud.scale.set(0.8,1,1);
+  rud.position.set(xT-0.25*ct+0.6*root+0.4*(root+tip)/2-0.15*root*0.8-0.012,tailY+bv*0.5+0.002,0.0);
+  bodyGroup.add(rud);
+}
+// Kuyruk bağlantı (gövde ucu)
+const tailBoom=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.016,0.1,16),mats.epp);
+tailBoom.rotation.z=Math.PI/2; tailBoom.position.set(P.fusLen-0.04,0.022,0); bodyGroup.add(tailBoom);
+
+/* --- İNİŞ TAKIMI --- */
+function wheel(x,z,r){
+  const w=new THREE.Mesh(new THREE.CylinderGeometry(r,r,0.016,24),mats.black);
+  w.rotation.x=Math.PI/2; w.position.set(x,-0.2,z); w.castShadow=true; bodyGroup.add(w);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*0.4,r*0.4,0.018,12),mats.metal);
+  hub.rotation.x=Math.PI/2; hub.position.copy(w.position); bodyGroup.add(hub);
+}
+{
+  const gx=wingLE+0.15;
+  // ana tekerlekler
+  [-1,1].forEach(s=>{
+    const strut=new THREE.Mesh(new THREE.CylinderGeometry(0.003,0.003,0.14,8),mats.carbon);
+    strut.position.set(gx,-0.125,s*0.07); strut.rotation.x=s*0.15; bodyGroup.add(strut);
+    wheel(gx,s*0.085,0.032);
+  });
+  // burun/kuyruk tekerleği
+  const tw=new THREE.Mesh(new THREE.CylinderGeometry(0.0025,0.0025,0.07,8),mats.carbon);
+  tw.position.set(P.fusLen-0.03,-0.02,0); bodyGroup.add(tw);
+  const t2=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.01,16),mats.black);
+  t2.rotation.x=Math.PI/2; t2.position.set(P.fusLen-0.03,-0.06,0); bodyGroup.add(t2);
+}
+// CG ve NP işaretleri
+const cgMark=new THREE.Mesh(new THREE.SphereGeometry(0.012,16,16),new THREE.MeshBasicMaterial({color:0x2dd4bf}));
+cgMark.position.set(R.xcg,0,0); cgMark.renderOrder=10; cgMark.material.depthTest=false; bodyGroup.add(cgMark);
+const npMark=new THREE.Mesh(new THREE.SphereGeometry(0.009,16,16),new THREE.MeshBasicMaterial({color:0xff5d73}));
+npMark.position.set(R.xNP,0.03,0); npMark.material.depthTest=false; npMark.renderOrder=10; bodyGroup.add(npMark);
+
+plane.position.set(-0.5,0,0);
+controls.target.set(0.0,0,0);
+camera.position.set(1.4,0.8,1.6);
+
+/* ============ 6) UÇUŞ MODU (nokta kütle, dengeli dönüş) ============ */
+let fly=false, tFly=0;
+const bank=25*Math.PI/180, Rr=turnR(vCruise,25);
+const trailPts=[]; const trail=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xe0a458}));
+scene.add(trail);
+document.getElementById('bFly').onclick=e=>{
+  fly=!fly; e.target.classList.toggle('on',fly);
+  if(!fly){plane.position.set(-0.5,0,0);plane.rotation.set(0,0,0);trailPts.length=0;trail.geometry.setFromPoints([]);controls.target.set(0,0,0);}
+};
+let wire=false;
+document.getElementById('bWire').onclick=e=>{
+  wire=!wire; e.target.classList.toggle('on',wire);
+  plane.traverse(o=>{if(o.isMesh&&o.material&&o.material.wireframe!==undefined&&o.material!==cgMark.material&&o.material!==npMark.material)o.material.wireframe=wire;});
+};
+document.getElementById('bExp').onclick=()=>{
+  new GLTFExporter().parse(plane,(r)=>{
+    const blob=new Blob([r],{type:'model/gltf-binary'}); const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download='sahin1.glb'; a.click();
+  },console.error,{binary:true});
+};
+
+/* ============ 7) DÖNGÜ ============ */
+function resize(){
+  const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false);
+  camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize); resize();
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),0.05);
+  propG.rotation.x += dt*(fly?220:90);
+  if(fly){
+    tFly+=dt;
+    const scaleW=0.08;   // 1 m dünya = 0.08 sahne birimi (uçak ~1 sahne birimi)
+    const a=tFly*0.55;
+    const rr=2.6;
+    plane.position.set(Math.sin(a)*rr, 0.5+0.15*Math.sin(a*0.5), Math.cos(a)*rr - rr);
+    // yönelim: teğet
+    plane.rotation.set(0, -a+Math.PI/2*0, 0, 'YXZ');
+    plane.rotation.order='YXZ';
+    plane.rotation.y=-a+Math.PI/2*0;
+    plane.rotation.x=bank;
+    trailPts.push(plane.position.clone()); if(trailPts.length>600)trailPts.shift();
+    trail.geometry.setFromPoints(trailPts);
+    controls.target.lerp(plane.position,0.1);
+  }
+  controls.update();
+  renderer.render(scene,camera);
+});
+window.__design={S,AR,mac,mass:R.M,sm:R.sm,vStall,LDc,endur,wingLE};
+</script>
+</body>
+</html>
