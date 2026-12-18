@@ -1,12 +1,13 @@
-# TEKNOFEST İHA Filosu — 10 Özgün Sabit Kanat Modeli & 6-DOF Uçuş Simülatörü
+# TEKNOFEST İHA Filosu v2.0 PRO — 11 Özgün Model (VTOL Dahil), Parametrik Tasarım Atölyesi & 6-DOF Simülatör
 
-Tarayıcıda çalışan, **şerit teorisi (strip theory)** tabanlı gerçek zamanlı **6 serbestlik dereceli (6-DOF)** sabit kanat İHA tasarım stüdyosu ve uçuş simülatörü.
+Tarayıcıda çalışan, **şerit teorisi (strip theory)** tabanlı gerçek zamanlı **6 serbestlik dereceli (6-DOF)** sabit kanat & QuadPlane VTOL İHA tasarım stüdyosu ve otonom görev simülatörü.
 
-## Özellikler
-- **10 Özgün ve Üretilebilir İHA Modeli:** ŞAHİN-V (Orak Kanat + V-Kuyruk), KARAYEL-T (Polihedral T-Kuyruk), ATMACA-2B (Çift Boru Ters-V İtici), BORA-F (İleri Ok Açılı Savaşan), KARTAL-M2 (Çift Motorlu H-Kuyruk), TURNA-K (Kanard), ALBATROS-G (Ters Martı), DELİCE-W (Uçan Kanat BWB), ANKA-U (Çift Borulu U-Kuyruk), DOĞAN-STOL (Kısa Kalkış).
-- **Gerçekçi Tam Manuel Fizik:** Otomatik dengeleme kapalı (isteğe bağlı FBWA açılabilir), gerçek rüzgâr ve türbülans, pervane torku / P-faktörü, ters sapma (adverse yaw), yer etkisi, stall kanat düşmesi ve pilot yunuslama trimi (`T`/`G`).
-- **Gerçek USB RC Kumanda & Oyun Kolu Desteği:** Web Gamepad API üzerinden Xbox/PS oyun kolları ve USB RC uçak kumandaları (Mod-2, `%1.5` hassas ölü bölge, seçilebilir expo).
-- **TEKNOFEST Görev Sahası:** Pnömatik katapult fırlatma rampası, 360 m asfalt pist, 6 pilonlu AR görev parkuru, dumanlı hedef alanına CCIP nişangâhlı faydalı yük bırakma ve `.GLB` 3B dışa aktarım.
+## Özellikler (v2.0 PRO)
+- **11 Özgün ve Üretilebilir İHA Modeli:** ŞAHİN-V, KARAYEL-T, ATMACA-2B, BORA-F, KARTAL-M2, TURNA-K, ALBATROS-G, DELİCE-W, ANKA-U, DOĞAN-STOL ve **11. Model SUNGUR-VTOL (4+1 QuadPlane Hibrit Dikey Kalkış/İniş)**.
+- **Canlı Parametrik Tasarım Atölyesi & X-Ray İç Yapı (`U`):** Kanat açıklığı, veter, NACA kambur/kalınlık, dihedral, batarya CG kaydırma, motor itkisi, faydalı yük ve renkleri canlı değiştirip anında 3B modelde, X-Ray iç iskelette (karbon spar, 16 rib, hareketli LiPo pil, Pixhawk) ve 6-DOF fizikte test etme + `localStorage` özel model kaydetme.
+- **Gelişmiş Fizik & Otonom TEKNOFEST Görev Modları (`M`):** Tam Manuel, FBWA, **Tam Otonom AUTO** (otonom kalkış/VTOL geçiş → 6 pilon → CCIP otomatik yük bırakma → otomatik iniş) ve **RTL (Eve Dön)**, 3 kademeli **Flap (`N`: 0°/15°/35°)**, canlı **LiPo voltaj/akım/pil tüketimi**, termik yükseliciler + vario sesi, lastik iniş dumanı & kırım parçalanma efektleri.
+- **Yer Kontrol İstasyonu (GCS) & Atmosfer:** Canlı **GCS Taktik Radar**, aşağı bakan stabilize **EO Gimbal Görev Kamerası (PiP, `P`)**, **Gündüz / Gün Batımı / Gece (`L`)** (ALS sıralı yaklaşma ışıkları + uçak iniş farı/strobe LED'ler).
+- **Aerodinamik Polar Grafikler & 1:1 Üretim Çıktısı:** Canlı `CL/CD vs AoA` ve `L/D-Güç vs Hız` grafikleri, **1:1 mm Lazer / Sıcak Tel Kesim Şablonu (`.SVG`)** ve **3B Model (`.GLB`)** dışa aktarım.
 
 ## Çalıştırma
 ```bash

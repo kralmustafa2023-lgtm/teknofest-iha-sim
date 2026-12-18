@@ -3,222 +3,360 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TEKNOFEST İHA Filosu (10 Özgün Model) — 6-DOF Uçuş Simülatörü</title>
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23090e14'/%3E%3Cpath d='M16 4l4 10 9 3-9 2-2 9-2-6-2 6-2-9-9-2 9-3z' fill='%2322d3ee'/%3E%3C/svg%3E">
+<title>TEKNOFEST İHA Filosu v2.0 PRO (11 Model + VTOL + Tasarım Atölyesi) — 6-DOF Simülatör</title>
 <style>
   :root{
-    --bg:#0b1015; --panel:rgba(10,15,22,.88); --border:rgba(148,163,184,.24);
-    --text:#e6edf3; --muted:#94a3b8; --amber:#f59e0b; --cyan:#22d3ee; --ok:#34d399; --red:#f43f5e;
+    --bg:#090e14; --panel:rgba(9,14,22,.90); --panel-hi:rgba(15,23,36,.95);
+    --border:rgba(148,163,184,.24); --text:#e6edf3; --muted:#94a3b8;
+    --amber:#f59e0b; --cyan:#22d3ee; --ok:#34d399; --red:#f43f5e; --violet:#a78bfa;
+    --top-safe:52px;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;user-select:none}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:12.5px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;user-select:none}
   #gl{position:fixed;inset:0;width:100%;height:100%;display:block}
   #hudCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 
+  /* ÜST KOMUTA BARI */
   .topbar{
-    position:fixed;top:10px;left:10px;right:10px;z-index:20;
-    display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;
+    position:fixed;top:8px;left:8px;right:8px;z-index:24;
+    display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;
     pointer-events:none;
   }
   .bar-group{
-    display:flex;align-items:center;gap:4px;padding:4px;
-    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(8px);
+    display:flex;align-items:center;gap:3px;padding:3px 4px;
+    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);
     pointer-events:auto;
   }
   select{
     background:#0f172a;color:#fff;border:1px solid rgba(34,211,238,.45);
-    padding:5px 8px;font:600 12px/1 system-ui,sans-serif;cursor:pointer;outline:none;max-width:230px;
+    padding:4px 6px;font:600 11px/1 system-ui,sans-serif;cursor:pointer;outline:none;max-width:175px;
   }
   button{
-    background:rgba(30,41,59,.76);color:var(--text);border:1px solid rgba(148,163,184,.26);
-    padding:6px 9px;font:600 12px/1 system-ui,sans-serif;cursor:pointer;
+    background:rgba(30,41,59,.78);color:var(--text);border:1px solid rgba(148,163,184,.26);
+    padding:5px 6.5px;font:600 11px/1.1 system-ui,sans-serif;cursor:pointer;white-space:nowrap;
     transition:background .14s,border-color .14s,color .14s;
   }
-  button:hover{background:rgba(51,65,85,.94);border-color:rgba(245,158,11,.55)}
+  button:hover{background:rgba(51,65,85,.94);border-color:rgba(245,158,11,.6)}
+  button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
   button.on{background:var(--amber);color:#0b1015;border-color:var(--amber)}
   button.cyan.on{background:var(--cyan);color:#0b1015;border-color:var(--cyan)}
+  button.ok.on{background:var(--ok);color:#090e14;border-color:var(--ok)}
+  button.violet.on{background:var(--violet);color:#090e14;border-color:var(--violet)}
+  button.danger.on{background:var(--red);color:#fff;border-color:var(--red)}
+  .hidden{display:none!important}
 
+  /* SOL SEKMELİ PRO STÜDYO ÇEKMECESİ */
   .drawer{
-    position:fixed;top:56px;left:10px;bottom:78px;width:348px;z-index:18;
-    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);
-    padding:14px 16px;overflow:auto;transition:transform .2s ease;
+    position:fixed;top:var(--top-safe);left:8px;bottom:78px;width:362px;z-index:20;
+    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(12px);
+    display:flex;flex-direction:column;transition:transform .2s ease;
   }
-  .drawer.hidden{transform:translateX(-370px);pointer-events:none}
-  .drawer h1{margin:0 0 3px;font-size:15.5px;color:#fff}
-  .subtitle{font-size:11.8px;color:var(--muted);margin-bottom:9px}
-  .pillrow{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px}
-  .pill{font:600 10.5px/1 ui-monospace,Consolas,monospace;padding:4px 7px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);color:var(--cyan)}
+  .drawer.collapsed{transform:translateX(-380px);pointer-events:none}
+  .drawer-tabs{display:flex;border-bottom:1px solid var(--border);background:rgba(6,10,16,.75);flex:0 0 auto}
+  .drawer-tabs button{
+    flex:1;border:none;border-bottom:2px solid transparent;background:transparent;color:var(--muted);
+    padding:9px 6px;font:700 11px/1 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+  }
+  .drawer-tabs button[aria-selected="true"]{color:var(--cyan);border-bottom-color:var(--cyan);background:rgba(34,211,238,.08)}
+  .drawer-body{flex:1;overflow:auto;padding:12px 14px;scrollbar-width:thin;scrollbar-color:#334155 transparent}
+  .drawer h1{margin:0 0 3px;font-size:15px;color:#fff}
+  .subtitle{font-size:11.5px;color:var(--muted);margin-bottom:8px}
+  .pillrow{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+  .pill{font:600 10px/1 ui-monospace,Consolas,monospace;padding:4px 6px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);color:var(--cyan)}
   .pill.amber{background:rgba(245,158,11,.12);border-color:rgba(245,158,11,.35);color:var(--amber)}
   .pill.ok{background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.35);color:var(--ok)}
-  .drawer h2{font-size:11px;margin:12px 0 5px;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid rgba(245,158,11,.22);padding-bottom:3px}
-  table{width:100%;border-collapse:collapse;font-size:12px}
+  .pill.warn{background:rgba(244,63,94,.16);border-color:rgba(244,63,94,.45);color:#fda4af}
+  .drawer h2{font-size:10.5px;margin:11px 0 5px;color:var(--amber);text-transform:uppercase;letter-spacing:.08em;border-bottom:1px solid rgba(245,158,11,.22);padding-bottom:3px}
+  table{width:100%;border-collapse:collapse;font-size:11.8px}
   td,th{padding:3px 0;border-bottom:1px solid rgba(148,163,184,.12)}
   td:last-child{text-align:right;font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;color:#f8fafc}
-  .ok{color:var(--ok)!important}.warn{color:var(--red)!important}
-  .note{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.5}
+  td.ok{color:var(--ok)!important}td.warn{color:var(--red)!important}td.amber{color:var(--amber)!important}
+  .note{font-size:11.2px;color:var(--muted);margin-top:4px;line-height:1.48}
   .note strong{color:#e2e8f0}
 
-  /* Hangar Alt 10-Uçak Seçici Şeridi */
-  .fleet-strip{
-    position:fixed;left:10px;right:10px;bottom:10px;z-index:19;
-    display:flex;gap:6px;overflow-x:auto;padding:6px;
-    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);
+  /* TASARIM ATÖLYESİ SLIDER KONTROLLERİ */
+  .studio-summary{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-bottom:10px;
   }
-  .fleet-strip.hidden{display:none}
+  .s-kpi{background:rgba(15,23,42,.8);border:1px solid var(--border);padding:5px 7px;text-align:center}
+  .s-kpi span{display:block;font-size:9.5px;color:var(--muted);text-transform:uppercase}
+  .s-kpi strong{font:700 12.5px/1.2 ui-monospace,Consolas,monospace;color:#fff}
+  .param-row{margin-bottom:8px}
+  .param-head{display:flex;justify-content:space-between;font-size:11.2px;margin-bottom:2px}
+  .param-head span:first-child{color:#cbd5e1}
+  .param-head strong{font-family:ui-monospace,Consolas,monospace;color:var(--cyan)}
+  .param-row input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer;height:16px;margin:0}
+  .color-row{display:flex;gap:8px;margin:8px 0 10px}
+  .color-item{flex:1;display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,.7);border:1px solid var(--border);padding:4px 8px;font-size:11px}
+  .color-item input[type=color]{width:28px;height:20px;border:none;background:none;cursor:pointer;padding:0}
+  .studio-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}
+  .studio-actions button{padding:7px 6px}
+  .chart-box{margin-bottom:9px;border:1px solid var(--border);background:#09101a;padding:3px}
+  .chart-box canvas{display:block;width:100%;height:auto}
+
+  /* HANGAR ALT FİLO ŞERİDİ */
+  .fleet-strip{
+    position:fixed;left:8px;right:8px;bottom:8px;z-index:21;
+    display:flex;gap:5px;overflow-x:auto;padding:5px;
+    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(10px);
+    scrollbar-width:thin;scrollbar-color:#334155 transparent;
+  }
   .fcard{
-    flex:1 0 132px;padding:6px 8px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.22);
+    flex:1 0 126px;padding:5px 7px;background:rgba(15,23,42,.78);border:1px solid rgba(148,163,184,.22);
     cursor:pointer;text-align:left;transition:border-color .15s,background .15s;
   }
-  .fcard:hover{border-color:var(--cyan);background:rgba(30,41,59,.88)}
-  .fcard.active{border-color:var(--amber);background:rgba(245,158,11,.15)}
-  .fcard .fn{font:700 11.5px/1.2 system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .fcard .ft{font:600 10px/1.2 ui-monospace,Consolas,monospace;color:var(--cyan);margin-top:2px}
-  .fcard .fm{font:600 10px/1.2 ui-monospace,Consolas,monospace;color:var(--muted);margin-top:3px}
+  .fcard:hover{border-color:var(--cyan);background:rgba(30,41,59,.90)}
+  .fcard.active{border-color:var(--amber);background:rgba(245,158,11,.16)}
+  .fcard .fn{font:700 11px/1.2 system-ui,sans-serif;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fcard .ft{font:600 9.5px/1.2 ui-monospace,Consolas,monospace;color:var(--cyan);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fcard .fm{font:600 9.5px/1.2 ui-monospace,Consolas,monospace;color:var(--muted);margin-top:2px}
 
-  /* 10 Model Karşılaştırma Tablosu (Hocaya Sunum Modalı) */
-  .modal{
-    position:fixed;inset:0;z-index:40;background:rgba(5,9,14,.80);backdrop-filter:blur(6px);
-    display:none;align-items:center;justify-content:center;padding:18px;
+  /* MODERN ERİŞİLEBİLİR <dialog> FİLO KIYASLAMA MODALI */
+  dialog.cmp-dialog{
+    width:min(1120px,96vw);max-height:88vh;padding:0;border:1px solid var(--border);
+    background:#0c131d;color:var(--text);box-shadow:0 24px 64px rgba(0,0,0,.7);
   }
-  .modal.open{display:flex}
-  .modal-box{
-    width:min(1080px,96vw);max-height:88vh;overflow:auto;
-    background:#0d141d;border:1px solid var(--border);padding:18px 20px;
-  }
-  .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
-  .modal-head h2{margin:0;font-size:16px;color:#fff}
-  .cmp-table{width:100%;border-collapse:collapse;font-size:12px}
-  .cmp-table th{text-align:left;padding:7px 8px;color:var(--amber);font-size:11px;text-transform:uppercase;border-bottom:1px solid rgba(245,158,11,.35)}
-  .cmp-table td{padding:7px 8px;text-align:left!important;font-family:inherit;border-bottom:1px solid rgba(148,163,184,.14)}
+  dialog.cmp-dialog::backdrop{background:rgba(4,8,14,.80);backdrop-filter:blur(6px)}
+  .modal-inner{padding:16px 18px;max-height:88vh;overflow:auto}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .modal-head h2{margin:0;font-size:15px;color:#fff}
+  .cmp-table{width:100%;border-collapse:collapse;font-size:11.8px}
+  .cmp-table th{text-align:left;padding:7px 7px;color:var(--amber);font-size:10.5px;text-transform:uppercase;border-bottom:1px solid rgba(245,158,11,.35)}
+  .cmp-table td{padding:6px 7px;text-align:left!important;font-family:inherit;border-bottom:1px solid rgba(148,163,184,.14)}
   .cmp-table tr:hover{background:rgba(34,211,238,.08)}
   .cmp-table .num{font-family:ui-monospace,Consolas,monospace;color:#f8fafc}
 
+  /* SOL ALT: GÖREV TELEMETRİSİ + GCS TAKTİK RADAR */
+  .gcs-left{
+    position:fixed;left:10px;bottom:10px;z-index:18;
+    display:flex;flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none;
+  }
+  .mission-box{
+    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(8px);
+    padding:8px 11px;width:214px;font-family:ui-monospace,Consolas,monospace;font-size:11px;pointer-events:auto;
+  }
+  .mtitle{font-size:10px;letter-spacing:.08em;color:var(--amber);margin-bottom:4px;border-bottom:1px solid rgba(245,158,11,.22);padding-bottom:3px}
+  .mrow{display:flex;justify-content:space-between;gap:8px;margin:2px 0}
+  .mrow span:first-child{color:var(--muted)}
+  .mrow strong{color:#f8fafc;text-align:right}
+  .radar-box{
+    background:var(--panel);border:1px solid rgba(34,211,238,.38);padding:4px;pointer-events:auto;
+  }
+  #radarCanvas{display:block}
+
+  /* SAĞ ÜST: CANLI EO GİMBAL GÖREV KAMERASI (PiP) */
+  .gimbal-box{
+    position:fixed;top:var(--top-safe);right:10px;width:248px;height:152px;z-index:19;
+    border:1px solid rgba(52,211,153,.55);background:transparent;pointer-events:auto;
+    box-shadow:0 8px 24px rgba(0,0,0,.45);
+  }
+  .gimbal-hud{
+    position:absolute;inset:0;pointer-events:none;
+    display:flex;flex-direction:column;justify-content:space-between;padding:4px 7px;
+    font:700 9.5px/1.2 ui-monospace,Consolas,monospace;color:#34d399;text-shadow:0 1px 3px #000;
+  }
+  .gimbal-top{display:flex;justify-content:space-between;align-items:center}
+  .gimbal-top button{pointer-events:auto;padding:2px 5px;font-size:9.5px;background:rgba(9,14,22,.72);color:#34d399;border-color:rgba(52,211,153,.45)}
+  .gimbal-cross{
+    position:absolute;left:50%;top:50%;width:28px;height:28px;transform:translate(-50%,-50%);
+    border:1px solid rgba(52,211,153,.75);border-radius:50%;pointer-events:none;
+  }
+  .gimbal-cross::before,.gimbal-cross::after{content:'';position:absolute;background:rgba(52,211,153,.8)}
+  .gimbal-cross::before{left:50%;top:-6px;bottom:-6px;width:1px;transform:translateX(-50%)}
+  .gimbal-cross::after{top:50%;left:-6px;right:-6px;height:1px;transform:translateY(-50%)}
+
+  /* SAĞ ALT: UÇUŞ KUMANDASI + CANLI LİPO PİL BARI */
   .flight-dock{
-    position:fixed;right:12px;bottom:12px;z-index:18;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none;
+    position:fixed;right:10px;bottom:10px;z-index:18;display:flex;flex-direction:column;gap:6px;align-items:flex-end;pointer-events:none;
   }
   .card{
     background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(8px);
-    padding:10px 12px;pointer-events:auto;width:278px;
+    padding:9px 11px;pointer-events:auto;width:274px;
   }
-  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
-  .card h3{margin:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
-  .gp-badge{font:700 10.5px/1 ui-monospace,Consolas,monospace;padding:3px 6px;border:1px solid var(--border);color:var(--muted)}
+  .card-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+  .card h3{margin:0;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--cyan)}
+  .gp-badge{font:700 10px/1 ui-monospace,Consolas,monospace;padding:3px 5px;border:1px solid var(--border);color:var(--muted)}
   .gp-badge.connected{border-color:var(--ok);color:var(--ok);background:rgba(52,211,153,.12)}
-  .keys{display:grid;grid-template-columns:auto 1fr;gap:3px 9px;font-size:11.2px;color:var(--muted)}
-  .kbd{font:700 10px/1 ui-monospace,Consolas,monospace;background:#1e293b;border:1px solid #475569;color:#f8fafc;padding:2px 5px;display:inline-block}
-  .thr-wrap{display:flex;align-items:center;gap:8px;margin-top:8px}
+  .batt-bar-wrap{margin:4px 0 7px;padding:5px 7px;background:rgba(15,23,42,.82);border:1px solid rgba(148,163,184,.2)}
+  .batt-top{display:flex;justify-content:space-between;font:700 10.5px/1.1 ui-monospace,Consolas,monospace;margin-bottom:4px}
+  .batt-track{height:6px;background:#1e293b;overflow:hidden}
+  .batt-fill{height:100%;width:100%;background:var(--ok);transition:width .2s,background .2s}
+  .keys{display:grid;grid-template-columns:auto 1fr;gap:2.5px 8px;font-size:10.8px;color:var(--muted)}
+  .kbd{font:700 9.5px/1 ui-monospace,Consolas,monospace;background:#1e293b;border:1px solid #475569;color:#f8fafc;padding:1.5px 4px;display:inline-block}
+  .thr-wrap{display:flex;align-items:center;gap:7px;margin-top:6px}
   .thr-wrap input[type=range]{flex:1;accent-color:var(--amber);cursor:pointer}
-  .thr-val{font:700 12px/1 ui-monospace,Consolas,monospace;min-width:38px;text-align:right;color:var(--amber)}
-  .sticks-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border)}
+  .thr-val{font:700 11.5px/1 ui-monospace,Consolas,monospace;min-width:36px;text-align:right;color:var(--amber)}
+  .sticks-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px;padding-top:6px;border-top:1px solid var(--border)}
   #stickCanvas{background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.2);display:block}
-  .btn-row{display:flex;gap:5px;margin-top:8px}
-  .btn-row button{flex:1;padding:7px 6px}
+  .btn-row{display:flex;gap:4px;margin-top:7px}
+  .btn-row button{flex:1;padding:6px 5px}
 
   .banner{
-    position:fixed;left:50%;top:60px;transform:translateX(-50%);z-index:22;
-    padding:8px 16px;background:rgba(11,16,22,.92);border:1px solid var(--cyan);
-    font:700 12.5px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#fff;
-    display:none;text-align:center;max-width:90vw;
+    position:fixed;left:50%;top:calc(var(--top-safe) + 34px);transform:translateX(-50%);z-index:26;
+    padding:7px 14px;background:rgba(11,16,22,.94);border:1px solid var(--cyan);
+    font:700 12px/1.3 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#fff;
+    display:none;text-align:center;max-width:86vw;pointer-events:none;
   }
   .banner.show{display:block}
-  .banner.crash{border-color:var(--red);color:#fecdd3;background:rgba(69,10,10,.92)}
+  .banner.crash{border-color:var(--red);color:#fecdd3;background:rgba(69,10,10,.94)}
   .banner.good{border-color:var(--ok);color:#d1fae5}
-
-  .mission-box{
-    position:fixed;left:12px;bottom:12px;z-index:17;
-    background:var(--panel);border:1px solid var(--border);backdrop-filter:blur(8px);
-    padding:10px 14px;min-width:248px;font-family:ui-monospace,Consolas,monospace;font-size:11.8px;
-  }
-  .mission-box.hidden{display:none}
-  .mtitle{font-size:10.5px;letter-spacing:.09em;color:var(--amber);margin-bottom:5px;border-bottom:1px solid rgba(245,158,11,.22);padding-bottom:3px}
-  .mrow{display:flex;justify-content:space-between;gap:12px;margin:2.5px 0}
-  .mrow span:first-child{color:var(--muted)}
-  .mrow strong{color:#f8fafc}
 </style>
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="hudCanvas"></canvas>
 
-<div class="topbar">
+<!-- ÜST KOMUTA ÇUBUĞU -->
+<div class="topbar" id="topbar">
   <div class="bar-group">
     <button id="bPrev" title="Önceki Uçak ([)">◀</button>
-    <select id="selPlane" title="10 Özgün TEKNOFEST İHA Modeli"></select>
+    <select id="selPlane" title="11 Özgün TEKNOFEST İHA + Özel Tasarımlar"></select>
     <button id="bNext" title="Sonraki Uçak (])">▶</button>
-    <button id="bCompare">📊 10 Model Kıyasla</button>
+    <button id="bCompare" title="Tüm Filoyu Kıyasla">📊 Kıyasla</button>
   </div>
 
   <div class="bar-group">
-    <button id="mHangar">1 · Hangar</button>
-    <button id="mRunway">2 · Pist</button>
-    <button id="mPlatform">3 · Katapult</button>
-    <button id="mAir">4 · Havada</button>
+    <button id="mHangar">1·Hangar</button>
+    <button id="mRunway">2·Pist</button>
+    <button id="mPlatform">3·Katapult</button>
+    <button id="mAir">4·Hava</button>
+    <button id="mVtolPad" title="VTOL Dikey Kalkış Helipedi">5·VTOL</button>
   </div>
 
   <div class="bar-group">
-    <button id="bAssist" class="on" title="Tam Manuel (Gerçekçi) ↔ FBWA Otopilot Destekli">M · Tam Manuel</button>
-    <button id="bWind" class="cyan on" title="Rüzgâr ve türbülans şiddeti">🌬 Esinti 2.5 m/s</button>
-    <button id="bGpMode" title="Xbox/PS Oyun Kolu ↔ Gerçek RC Mod-2">🎮 Oyun Kolu</button>
-    <button id="bSens" title="Kumanda hassasiyeti / Expo eğrisi">⚡ Hassas RC</button>
-    <button id="bCam">C · Takip</button>
-    <button id="bVec">V · Kuvvetler</button>
-    <button id="bWire">Tel</button>
-    <button id="bAudio">Ses: Kapalı</button>
-    <button id="bInfo" class="on">I · Rapor</button>
-    <button id="bGlb">GLB</button>
+    <button id="bAssist" class="on" title="Uçuş Modu (M): Tam Manuel → FBWA → AUTO Otonom → RTL Eve Dön">M·Manuel</button>
+    <button id="bVtolMode" class="violet hidden" title="VTOL Modu (X): Dikey Hover ↔ Sabit Kanat Geçiş">X·HOVER</button>
+    <button id="bFlap" title="3 Kademeli Flap (N): 0° / 15° / 35°">N·Flap 0°</button>
+    <button id="bTod" title="Günün Saati (L): Gündüz / Gün Batımı / Gece">☀ Gündüz</button>
+    <button id="bWind" class="cyan on" title="Rüzgâr ve türbülans şiddeti">🌬 2.5</button>
+    <button id="bXray" title="X-Ray İç Yapı (U): Karbon Spar, Ribler, Pil, Pixhawk">U·X-Ray</button>
+    <button id="bVec" title="Canlı Aerodinamik Taşıma Vektörleri & CG/NP (V)">V·Kuvvet</button>
+    <button id="bGimbal" class="ok on" title="Aşağı Bakan EO Hedef Kamerası PiP (P)">P·Gimbal</button>
+    <button id="bCam" title="Kamera Açısı (C)">C·Takip</button>
+    <button id="bAudio">🔊</button>
+    <button id="bInfo" class="on" title="Stüdyo / Rapor Paneli (I)">I·Stüdyo</button>
   </div>
 </div>
 
 <div class="banner" id="banner"></div>
-<aside class="drawer" id="drawer"></aside>
+
+<!-- SOL SEKMELİ STÜDYO ÇEKMECESİ -->
+<aside class="drawer" id="drawer">
+  <div class="drawer-tabs" role="tablist" aria-label="Mühendislik Stüdyosu Sekmeleri">
+    <button role="tab" id="tabReport" aria-selected="true" data-tab="report">📋 Rapor</button>
+    <button role="tab" id="tabStudio" aria-selected="false" data-tab="studio">🛠 Atölye</button>
+    <button role="tab" id="tabPolar"  aria-selected="false" data-tab="polar">📈 Polar &amp; SVG</button>
+  </div>
+  <div class="drawer-body" id="paneReport" role="tabpanel"></div>
+  <div class="drawer-body hidden" id="paneStudio" role="tabpanel"></div>
+  <div class="drawer-body hidden" id="panePolar" role="tabpanel">
+    <h1 style="margin-bottom:6px">Aerodinamik Polar &amp; Üretim</h1>
+    <div class="chart-box"><canvas id="polarCL" width="320" height="148"></canvas></div>
+    <div class="chart-box"><canvas id="polarLD" width="320" height="148"></canvas></div>
+    <h2>Üretim &amp; 3B Dışa Aktarım</h2>
+    <div class="note" style="margin-bottom:8px">
+      <strong>1:1 mm Kesim Paftası (.SVG):</strong> Kök/orta/uç NACA kanat sinirleri, Ø8 mm karbon spar delikleri, yarı kanat üst planı ve TEKNOFEST teknik anteti.
+    </div>
+    <div class="studio-actions">
+      <button id="bExportSvg" class="cyan on">📐 1:1 Kesim (.SVG)</button>
+      <button id="bExportGlb" class="on">🧊 3B Model (.GLB)</button>
+    </div>
+    <div class="studio-actions" style="margin-top:6px">
+      <button id="bToggleThermals" class="ok on">🌀 Termikler: Açık</button>
+      <button id="bWire">🔲 Tel Kafes</button>
+    </div>
+  </div>
+</aside>
+
+<!-- HANGAR ALT 11+ MODEL ŞERİDİ -->
 <div class="fleet-strip" id="fleetStrip"></div>
 
-<div class="modal" id="cmpModal">
-  <div class="modal-box">
+<!-- MODERN <dialog> FİLO KIYASLAMA MODALI -->
+<dialog class="cmp-dialog" id="cmpModal" aria-labelledby="cmpTitle">
+  <div class="modal-inner">
     <div class="modal-head">
-      <h2>TEKNOFEST 10 Özgün Sabit Kanat İHA — Mühendislik Karşılaştırması (6-DOF Doğrulanmış)</h2>
+      <h2 id="cmpTitle">TEKNOFEST 11 Özgün Sabit Kanat &amp; VTOL İHA — Mühendislik Karşılaştırması</h2>
       <button id="bCloseCmp">Kapat ✕</button>
     </div>
     <table class="cmp-table" id="cmpTable"></table>
   </div>
+</dialog>
+
+<!-- SAĞ ÜST: CANLI EO GİMBAL GÖREV KAMERASI (PiP) -->
+<div class="gimbal-box hidden" id="gimbalBox">
+  <div class="gimbal-cross"></div>
+  <div class="gimbal-hud">
+    <div class="gimbal-top">
+      <span id="gimbalTitle">EO GİMBAL · 65° AŞAĞI</span>
+      <button id="bGimbalZoom" title="Gimbal Optik Zoom">1× / 2×</button>
+    </div>
+    <div style="display:flex;justify-content:space-between">
+      <span id="gimbalDist">HEDEF: — m</span>
+      <span id="gimbalStatus">STABİLİZE</span>
+    </div>
+  </div>
 </div>
 
-<div class="mission-box hidden" id="missionBox">
-  <div class="mtitle" id="mPlaneTitle">GÖREV TELEMETRİSİ</div>
-  <div class="mrow"><span>1. PİLON PARKURU</span><strong id="mGates">0 / 6</strong></div>
-  <div class="mrow"><span>2. FAYDALI YÜK</span><strong id="mPayload">HAZIR (Space / A)</strong></div>
-  <div class="mrow"><span>HEDEF İSABETİ</span><strong id="mHit">—</strong></div>
-  <div class="mrow"><span>3. PİST İNİŞİ</span><strong id="mLand">BEKLİYOR</strong></div>
-  <div class="mrow"><span>TUR / MAX HIZ</span><strong id="mStats">0.0s · 0 km/s</strong></div>
+<!-- SOL ALT: GÖREV TELEMETRİSİ + GCS TAKTİK RADAR -->
+<div class="gcs-left hidden" id="gcsLeft">
+  <div class="mission-box" id="missionBox">
+    <div class="mtitle" id="mPlaneTitle">GÖREV TELEMETRİSİ</div>
+    <div class="mrow"><span>OTOPİLOT</span><strong id="mAuto" style="color:var(--cyan)">MANUEL</strong></div>
+    <div class="mrow"><span>1. PİLONLAR</span><strong id="mGates">0 / 6</strong></div>
+    <div class="mrow"><span>2. FAYDALI YÜK</span><strong id="mPayload">HAZIR (Space)</strong></div>
+    <div class="mrow"><span>HEDEF İSABETİ</span><strong id="mHit">—</strong></div>
+    <div class="mrow"><span>3. İNİŞ</span><strong id="mLand">BEKLİYOR</strong></div>
+    <div class="mrow"><span>SÜRE / MAX</span><strong id="mStats">0.0s · 0 km/s</strong></div>
+  </div>
+  <div class="radar-box">
+    <canvas id="radarCanvas" width="204" height="186"></canvas>
+  </div>
 </div>
 
-<div class="flight-dock" id="flightDock">
+<!-- SAĞ ALT: UÇUŞ KUMANDASI + CANLI LİPO PİL -->
+<div class="flight-dock hidden" id="flightDock">
   <div class="card">
     <div class="card-head">
       <h3>Uçuş Kumandası</h3>
-      <span class="gp-badge" id="gpBadge">🎮 Kol Yok</span>
+      <div>
+        <button id="bGpMode" style="padding:2px 5px;font-size:10px" title="Xbox/PS ↔ RC Mod-2">🎮 Kol</button>
+        <button id="bSens" style="padding:2px 5px;font-size:10px" title="Expo / Hassasiyet">⚡ RC</button>
+        <span class="gp-badge" id="gpBadge">Yok</span>
+      </div>
     </div>
+
+    <div class="batt-bar-wrap">
+      <div class="batt-top">
+        <span id="battVolt" style="color:var(--ok)">4S · 16.8V</span>
+        <span id="battAmp" style="color:#cbd5e1">0.4A · 6W</span>
+        <span id="battPct" style="color:#fff">100%</span>
+      </div>
+      <div class="batt-track"><div class="batt-fill" id="battFill"></div></div>
+    </div>
+
     <div class="keys">
-      <span><span class="kbd">S</span>/<span class="kbd">W</span> · <span class="kbd">↓</span><span class="kbd">↑</span></span><span>Burun Yukarı / Aşağı</span>
-      <span><span class="kbd">A</span>/<span class="kbd">D</span> · <span class="kbd">←</span><span class="kbd">→</span></span><span>Sola / Sağa Yatış</span>
+      <span><span class="kbd">S</span>/<span class="kbd">W</span> · <span class="kbd">A</span>/<span class="kbd">D</span></span><span>Burun · Yatış</span>
       <span><span class="kbd">Q</span>/<span class="kbd">E</span> · <span class="kbd">R</span>/<span class="kbd">F</span></span><span>Dümen · Gaz +/-</span>
-      <span><span class="kbd">T</span>/<span class="kbd">G</span> · <span class="kbd">Space</span></span><span>Yunuslama Trim · Fırlat/Yük</span>
-      <span><span class="kbd">🎮 Kol</span></span><span>Sol: Yön · R2/L2: Gaz · D↑↓: Trim</span>
+      <span><span class="kbd">N</span> · <span class="kbd">X</span> · <span class="kbd">M</span></span><span>Flap · VTOL · Otopilot</span>
+      <span><span class="kbd">T</span>/<span class="kbd">G</span> · <span class="kbd">Space</span></span><span>Trim · Fırlat / Yük</span>
     </div>
     <div class="thr-wrap">
-      <span style="font-size:11px;color:var(--muted)">GAZ</span>
+      <span style="font-size:10.5px;color:var(--muted)">GAZ</span>
       <input id="thrSlider" type="range" min="0" max="100" value="0">
       <span class="thr-val" id="thrVal">0%</span>
     </div>
-    <div class="thr-wrap" style="margin-top:4px">
-      <span style="font-size:11px;color:var(--muted)">TRİM</span>
+    <div class="thr-wrap" style="margin-top:3px">
+      <span style="font-size:10.5px;color:var(--muted)">TRİM</span>
       <input id="trimSlider" type="range" min="-40" max="40" value="0">
       <span class="thr-val" id="trimVal" style="color:var(--cyan)">0%</span>
     </div>
     <div class="sticks-row">
-      <canvas id="stickCanvas" width="132" height="54"></canvas>
-      <div style="font:600 10.5px/1.35 ui-monospace,Consolas,monospace;color:var(--muted);text-align:right">
-        <div id="gpName" style="color:#e2e8f0;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Klavye Aktif</div>
-        <div id="gpSub">Tam Manuel · Gerçekçi</div>
+      <canvas id="stickCanvas" width="128" height="52"></canvas>
+      <div style="font:600 10px/1.35 ui-monospace,Consolas,monospace;color:var(--muted);text-align:right">
+        <div id="gpName" style="color:#e2e8f0;max-width:116px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Klavye Aktif</div>
+        <div id="gpSub">Tam Manuel</div>
       </div>
     </div>
     <div class="btn-row">
@@ -241,80 +379,100 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { AIRCRAFT_CATALOG } from './catalog.js';
+import { AIRCRAFT_CATALOG, cloneSpec } from './catalog.js';
 import { makeModel, createSim, euler, qFromEuler, DEG, G } from './physics.js';
 import { buildAircraftMesh } from './aircraftMesh.js';
 import { buildWorld } from './world.js';
+import { drawPolarCharts, exportCutSheetSVG, drawRadar } from './studio.js';
 
-/* ============ 1) 10 UÇAĞI ÖN-HESAPLA (KARŞILAŞTIRMA TABLOSU İÇİN) ============ */
-const fleetModels = AIRCRAFT_CATALOG.map(spec => makeModel(spec));
+/* ============ 1) FİLO + LOCALSTORAGE ÖZEL TASARIMLAR ============ */
+const STORAGE_KEY = 'teknofest_iha_custom_v2';
+const catalogSpecs = AIRCRAFT_CATALOG.map(s => cloneSpec(s));
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  if (Array.isArray(saved)) saved.forEach(sp => catalogSpecs.push(sp));
+} catch {}
+
+let fleetModels = catalogSpecs.map(spec => makeModel(spec));
 let activeIdx = 0;
+let activeSpec = cloneSpec(catalogSpecs[0]);
 let model = fleetModels[0];
 let sim = createSim(model);
 let rig = null;
 
 const fmt = (x, n = 2) => x.toFixed(n);
 const trRow = (a, b, cls = '') => `<tr><td>${a}</td><td class="${cls}">${b}</td></tr>`;
+const hexStr = (n) => '#' + (n & 0xffffff).toString(16).padStart(6, '0');
+const parseHex = (s) => parseInt(s.replace('#', ''), 16);
 
 const selPlane = document.getElementById('selPlane');
 const fleetStrip = document.getElementById('fleetStrip');
-AIRCRAFT_CATALOG.forEach((sp, i) => {
-  const m = fleetModels[i];
-  const opt = document.createElement('option');
-  opt.value = String(i);
-  opt.textContent = `${i + 1}/10 · ${sp.name}`;
-  selPlane.appendChild(opt);
 
-  const card = document.createElement('div');
-  card.className = 'fcard' + (i === 0 ? ' active' : '');
-  card.dataset.idx = String(i);
-  card.innerHTML = `
-    <div class="fn">${i + 1}. ${sp.name.split('"')[0].trim()}</div>
-    <div class="ft">${sp.tag}</div>
-    <div class="fm">${m.mp.M.toFixed(2)} kg · ${(m.vMax * 3.6).toFixed(0)} km/s</div>
-  `;
-  card.onclick = () => selectAircraft(i);
-  fleetStrip.appendChild(card);
-});
+function rebuildFleetUI() {
+  selPlane.innerHTML = '';
+  fleetStrip.innerHTML = '';
+  catalogSpecs.forEach((sp, i) => {
+    const m = fleetModels[i];
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = `${sp.code || ('ÖZEL-' + (i + 1))} · ${sp.name}`;
+    selPlane.appendChild(opt);
 
-// Hocaya sunum karşılaştırma tablosu
-{
-  const rows = AIRCRAFT_CATALOG.map((sp, i) => {
+    const card = document.createElement('div');
+    card.className = 'fcard' + (i === activeIdx ? ' active' : '');
+    card.dataset.idx = String(i);
+    card.innerHTML = `
+      <div class="fn">${sp.code || 'ÖZEL'} · ${sp.name.split('"')[0].trim()}</div>
+      <div class="ft">${sp.tag}</div>
+      <div class="fm">${m.mp.M.toFixed(2)} kg · ${(m.vMax * 3.6).toFixed(0)} km/s</div>
+    `;
+    card.onclick = () => selectAircraft(i);
+    fleetStrip.appendChild(card);
+  });
+  selPlane.value = String(activeIdx);
+
+  // Karşılaştırma tablosu
+  const rows = catalogSpecs.map((sp, i) => {
     const m = fleetModels[i];
     return `<tr>
-      <td><strong>${i + 1}. ${sp.name}</strong><br><span style="color:#94a3b8;font-size:11px">${sp.role}</span></td>
-      <td>${sp.tag}<br><span style="color:#94a3b8;font-size:11px">${sp.prop.label}</span></td>
+      <td><strong>${sp.code || 'ÖZEL'} · ${sp.name}</strong><br><span style="color:#94a3b8;font-size:10.5px">${sp.role}</span></td>
+      <td>${sp.tag}<br><span style="color:#94a3b8;font-size:10.5px">${sp.prop.label}</span></td>
       <td class="num">${m.mp.M.toFixed(2)} kg</td>
       <td class="num">${(m.vMax * 3.6).toFixed(0)} km/s</td>
-      <td class="num">${(m.stall.Vs * 3.6).toFixed(0)} km/s</td>
+      <td class="num">${(m.stall.Vs * 3.6).toFixed(0)} / ${(m.stallFlap.Vs * 3.6).toFixed(0)}</td>
       <td class="num">${m.trim.LD.toFixed(1)}</td>
       <td class="num">${m.enduranceMin.toFixed(0)} dk</td>
-      <td class="num">${sp.servos} · ${sp.difficulty}</td>
-      <td><button data-pick="${i}" class="cyan on">Seç &amp; İncele</button></td>
+      <td class="num">${sp.vtol ? 'VTOL 4+1' : (sp.servos + ' Servo')}</td>
+      <td><button data-pick="${i}" class="cyan on">Seç</button></td>
     </tr>`;
   }).join('');
   document.getElementById('cmpTable').innerHTML = `
-    <thead><tr><th>Model &amp; Görev</th><th>Mimari &amp; Motor</th><th>Kütle</th><th>Max Hız</th><th>Stall</th><th>L/D</th><th>Menzil</th><th>Servo / Zorluk</th><th></th></tr></thead>
+    <thead><tr><th>Model &amp; Görev</th><th>Mimari &amp; İtki</th><th>Kütle</th><th>Max Hız</th><th>Stall (0/35°)</th><th>L/D</th><th>Menzil</th><th>Tip</th><th></th></tr></thead>
     <tbody>${rows}</tbody>
   `;
-  document.getElementById('cmpTable').onclick = (e) => {
-    const b = e.target.closest('button[data-pick]');
-    if (!b) return;
-    selectAircraft(Number(b.dataset.pick));
-    document.getElementById('cmpModal').classList.remove('open');
-  };
 }
+
+document.getElementById('cmpTable').onclick = (e) => {
+  const b = e.target.closest('button[data-pick]');
+  if (!b) return;
+  selectAircraft(Number(b.dataset.pick));
+  document.getElementById('cmpModal').close();
+};
 
 function renderReport(m) {
   const sp = m.spec;
-  document.getElementById('drawer').innerHTML = `
-    <h1>${activeIdx + 1}/10 · ${sp.name}</h1>
+  const smPct = m.stab.sm * 100;
+  const smCls = smPct < 4 ? 'warn' : (smPct > 28 ? 'amber' : 'ok');
+  const smLabel = smPct < 0 ? 'KARARSIZ!' : (smPct < 5 ? 'HASSAS' : 'KARARLI');
+  document.getElementById('paneReport').innerHTML = `
+    <h1>${sp.code || 'ÖZEL'} · ${sp.name}</h1>
     <div class="subtitle">${sp.summary}</div>
     <div class="pillrow">
       <span class="pill ok">${fmt(m.mp.M, 2)} KG</span>
       <span class="pill amber">${fmt(m.vMax * 3.6, 0)} KM/S</span>
       <span class="pill">L/D ${fmt(m.trim.LD, 1)}</span>
-      <span class="pill">${sp.servos} SERVO · ${sp.difficulty.toUpperCase()}</span>
+      <span class="pill ${smCls}">SM %${fmt(smPct, 1)} (${smLabel})</span>
+      ${sp.vtol ? '<span class="pill amber">VTOL QUADPLANE</span>' : ''}
     </div>
 
     <h2>Mühendislik Gerekçesi &amp; Üretim</h2>
@@ -326,31 +484,196 @@ function renderReport(m) {
     <h2>Geometri &amp; Statik Denge</h2>
     <table>
       ${trRow('Kanat açıklığı / Alan', fmt(m.span, 2) + ' m / ' + fmt(m.Sref, 3) + ' m²')}
-      ${trRow('Narinlik (AR)', fmt(sp.wing.ar, 1))}
+      ${trRow('Narinlik (AR)', fmt(m.arEff, 1))}
       ${trRow('Toplam kütle (yüklü)', fmt(m.mp.M, 2) + ' kg', 'ok')}
       ${trRow('Kanat yüklemesi', fmt(m.mp.M / m.Sref, 2) + ' kg/m²')}
       ${trRow('CG / Nötr Nokta', fmt(m.mp.cgS, 3) + ' / ' + fmt(m.stab.sNP, 3) + ' m')}
-      ${trRow('Statik marj (SM)', fmt(m.stab.sm * 100, 1) + ' % MAC', 'ok')}
-      ${trRow('Batarya konumu (oto)', fmt(m.battS, 3) + ' m')}
+      ${trRow('Statik marj (SM)', fmt(smPct, 1) + ' % MAC', smCls)}
+      ${trRow('Batarya konumu', fmt(m.battS, 3) + ' m (' + (m.battOffset >= 0 ? '+' : '') + (m.battOffset * 100).toFixed(1) + ' cm)')}
     </table>
 
     <h2>6-DOF Uçuş Performansı</h2>
     <table>
-      ${trRow('Stall hızı (Vs)', fmt(m.stall.Vs, 1) + ' m/s (' + fmt(m.stall.Vs * 3.6, 0) + ' km/s)')}
-      ${trRow('Seyir hızı (trim)', fmt(m.trim.V, 1) + ' m/s (' + fmt(m.trim.V * 3.6, 0) + ' km/s)')}
-      ${trRow('Azami düz hız', fmt(m.vMax, 1) + ' m/s (' + fmt(m.vMax * 3.6, 0) + ' km/s)', 'ok')}
+      ${trRow('Stall (Flap 0° / 35°)', fmt(m.stall.Vs * 3.6, 0) + ' / ' + fmt(m.stallFlap.Vs * 3.6, 0) + ' km/s')}
+      ${trRow('Seyir hızı (trim)', fmt(m.trim.V * 3.6, 0) + ' km/s (' + fmt(m.trim.V, 1) + ' m/s)')}
+      ${trRow('Azami düz hız', fmt(m.vMax * 3.6, 0) + ' km/s', 'ok')}
       ${trRow('İtki / Ağırlık', fmt(sp.prop.Tstatic / (m.mp.M * G), 2), 'ok')}
-      ${trRow('Tahmini havada kalış', fmt(m.enduranceMin, 0) + ' dk', 'ok')}
+      ${trRow('Batarya / Menzil', `${sp.battCells || 4}S ${sp.battMah || 3000}mAh · ~${fmt(m.enduranceMin, 0)} dk`, 'ok')}
       ${trRow('İtki grubu', sp.prop.label)}
     </table>
 
     <h2>Kütle Bütçesi</h2>
-    <table>${sp.parts.map(p => trRow(p.n, (p.m * 1000).toFixed(0) + ' g')).join('')}</table>
+    <table>${sp.parts.map(p => trRow(p.n, ((p.payload ? sp.payload.m : p.m) * 1000).toFixed(0) + ' g')).join('')}</table>
   `;
-  document.getElementById('mPlaneTitle').textContent = sp.name.toUpperCase() + ' · GÖREV';
+  document.getElementById('mPlaneTitle').textContent = (sp.code || 'İHA') + ' · ' + sp.name.split('"')[0].trim().toUpperCase();
 }
 
-/* ============ 2) THREE.JS SAHNE ============ */
+/* ============ 2) CANLI PARAMETRİK TASARIM ATÖLYESİ ============ */
+function renderStudioEditor() {
+  const sp = activeSpec;
+  const foil = sp.wing.foil || [0.022, 0.40, 0.11];
+  const smPct = model.stab.sm * 100;
+  const smColor = smPct < 4 ? '#f43f5e' : (smPct > 28 ? '#f59e0b' : '#34d399');
+  const battOffCm = (sp._battOffset || 0) * 100;
+
+  document.getElementById('paneStudio').innerHTML = `
+    <h1>Parametrik Tasarım Atölyesi</h1>
+    <div class="subtitle">Her kaydırmada 3B uçak, X-Ray iç yapı, CG/NP ve 6-DOF fizik anında güncellenir.</div>
+
+    <div class="studio-summary">
+      <div class="s-kpi"><span>Statik Marj</span><strong id="stSM" style="color:${smColor}">%${smPct.toFixed(1)}</strong></div>
+      <div class="s-kpi"><span>Stall / Max</span><strong id="stSpd">${(model.stall.Vs * 3.6).toFixed(0)}/${(model.vMax * 3.6).toFixed(0)}</strong></div>
+      <div class="s-kpi"><span>Kütle / L/D</span><strong id="stMass">${model.mp.M.toFixed(2)}k·${model.trim.LD.toFixed(1)}</strong></div>
+    </div>
+
+    <div class="param-row">
+      <div class="param-head"><span>Kanat Açıklığı (Span)</span><strong id="vSpan">${(sp.wing.halfSpan * 2).toFixed(2)} m</strong></div>
+      <input id="pSpan" type="range" min="1.10" max="2.60" step="0.04" value="${(sp.wing.halfSpan * 2).toFixed(2)}">
+    </div>
+    <div class="param-row">
+      <div class="param-head"><span>Kök Veteri (Root Chord)</span><strong id="vChord">${(sp.wing.rootC * 100).toFixed(1)} cm</strong></div>
+      <input id="pChord" type="range" min="14" max="38" step="0.5" value="${(sp.wing.rootC * 100).toFixed(1)}">
+    </div>
+    <div class="param-row">
+      <div class="param-head"><span>NACA Kambur (Camber)</span><strong id="vCamber">${(foil[0] * 100).toFixed(1)}%</strong></div>
+      <input id="pCamber" type="range" min="0" max="5.0" step="0.2" value="${(foil[0] * 100).toFixed(1)}">
+    </div>
+    <div class="param-row">
+      <div class="param-head"><span>Profil Kalınlığı (Thickness)</span><strong id="vThick">${(foil[2] * 100).toFixed(1)}%</strong></div>
+      <input id="pThick" type="range" min="7" max="16" step="0.5" value="${(foil[2] * 100).toFixed(1)}">
+    </div>
+    <div class="param-row">
+      <div class="param-head"><span>Dihedral Açısı</span><strong id="vDih">${(sp.wing.dihedral / DEG).toFixed(1)}°</strong></div>
+      <input id="pDih" type="range" min="-12" max="12" step="0.5" value="${(sp.wing.dihedral / DEG).toFixed(1)}">
+    </div>
+    <div class="param-row">
+      <div class="param-head"><span>Batarya CG Kaydırma (X-Ray izle!)</span><strong id="vCg">${battOffCm >= 0 ? '+' : ''}${battOffCm.toFixed(1)} cm</strong></div>
+      <input id="pCg" type="range" min="-10" max="10" step="0.5" value="${battOffCm.toFixed(1)}">
+    </div>
+    <div class="param-row">
+      <div class="param-head"><span>Motor Statik İtkisi</span><strong id="vThrust">${sp.prop.Tstatic.toFixed(1)} N</strong></div>
+      <input id="pThrust" type="range" min="10" max="35" step="0.5" value="${sp.prop.Tstatic.toFixed(1)}">
+    </div>
+    <div class="param-row">
+      <div class="param-head"><span>Faydalı Yük Ağırlığı</span><strong id="vPay">${Math.round(sp.payload.m * 1000)} g</strong></div>
+      <input id="pPay" type="range" min="0" max="500" step="10" value="${Math.round(sp.payload.m * 1000)}">
+    </div>
+
+    <div class="color-row">
+      <label class="color-item"><span>Gövde</span><input id="pColBody" type="color" value="${hexStr(sp.colors.body)}"></label>
+      <label class="color-item"><span>Vurgu</span><input id="pColAcc" type="color" value="${hexStr(sp.colors.accent)}"></label>
+    </div>
+
+    <div class="studio-actions">
+      <button id="bSaveCustom" class="ok on">💾 Filoya Kaydet</button>
+      <button id="bResetSpec">↺ Orijinale Dön</button>
+      <button id="bExportJson">📤 JSON İndir</button>
+      <button id="bStudioXray" class="${xrayOn ? 'cyan on' : ''}">🔬 X-Ray Göster</button>
+    </div>
+  `;
+
+  let rebuildTimer = null;
+  const applyLiveParam = () => {
+    const newSpan = Number(document.getElementById('pSpan').value);
+    const newRootC = Number(document.getElementById('pChord').value) / 100;
+    const scaleC = newRootC / Math.max(0.08, activeSpec.wing.rootC);
+    activeSpec.wing.halfSpan = newSpan * 0.5;
+    activeSpec.wing.rootC = newRootC;
+    activeSpec.wing.midC = Math.max(0.08, activeSpec.wing.midC * scaleC);
+    activeSpec.wing.tipC = Math.max(0.05, activeSpec.wing.tipC * scaleC);
+    activeSpec.wing.foil = [
+      Number(document.getElementById('pCamber').value) / 100,
+      activeSpec.wing.foil ? activeSpec.wing.foil[1] : 0.40,
+      Number(document.getElementById('pThick').value) / 100,
+    ];
+    activeSpec.wing.dihedral = Number(document.getElementById('pDih').value) * DEG;
+    activeSpec._battOffset = Number(document.getElementById('pCg').value) / 100;
+    activeSpec.prop.Tstatic = Number(document.getElementById('pThrust').value);
+    activeSpec.payload.m = Number(document.getElementById('pPay').value) / 1000;
+    activeSpec.colors.body = parseHex(document.getElementById('pColBody').value);
+    activeSpec.colors.wing = activeSpec.colors.body;
+    activeSpec.colors.accent = parseHex(document.getElementById('pColAcc').value);
+
+    document.getElementById('vSpan').textContent = newSpan.toFixed(2) + ' m';
+    document.getElementById('vChord').textContent = (newRootC * 100).toFixed(1) + ' cm';
+    document.getElementById('vCamber').textContent = (activeSpec.wing.foil[0] * 100).toFixed(1) + '%';
+    document.getElementById('vThick').textContent = (activeSpec.wing.foil[2] * 100).toFixed(1) + '%';
+    document.getElementById('vDih').textContent = (activeSpec.wing.dihedral / DEG).toFixed(1) + '°';
+    const cgCm = activeSpec._battOffset * 100;
+    document.getElementById('vCg').textContent = (cgCm >= 0 ? '+' : '') + cgCm.toFixed(1) + ' cm';
+    document.getElementById('vThrust').textContent = activeSpec.prop.Tstatic.toFixed(1) + ' N';
+    document.getElementById('vPay').textContent = Math.round(activeSpec.payload.m * 1000) + ' g';
+
+    clearTimeout(rebuildTimer);
+    rebuildTimer = setTimeout(() => {
+      rebuildActiveModelFromSpec(activeSpec);
+      const sm = model.stab.sm * 100;
+      const smEl = document.getElementById('stSM');
+      if (smEl) {
+        smEl.textContent = '%' + sm.toFixed(1);
+        smEl.style.color = sm < 4 ? '#f43f5e' : (sm > 28 ? '#f59e0b' : '#34d399');
+        document.getElementById('stSpd').textContent = `${(model.stall.Vs * 3.6).toFixed(0)}/${(model.vMax * 3.6).toFixed(0)}`;
+        document.getElementById('stMass').textContent = `${model.mp.M.toFixed(2)}k·${model.trim.LD.toFixed(1)}`;
+      }
+    }, 28);
+  };
+
+  ['pSpan', 'pChord', 'pCamber', 'pThick', 'pDih', 'pCg', 'pThrust', 'pPay', 'pColBody', 'pColAcc'].forEach(id => {
+    document.getElementById(id).oninput = applyLiveParam;
+  });
+
+  document.getElementById('bSaveCustom').onclick = () => {
+    const custom = cloneSpec(activeSpec);
+    const num = catalogSpecs.length + 1;
+    custom.id = 'ozel-' + Date.now();
+    custom.code = 'ÖZEL-' + num;
+    custom.name = activeSpec.name.split('"')[0].trim() + ' "Özel-' + num + '"';
+    catalogSpecs.push(custom);
+    fleetModels.push(makeModel(custom));
+    try {
+      const savedOnly = catalogSpecs.slice(AIRCRAFT_CATALOG.length);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedOnly));
+    } catch {}
+    rebuildFleetUI();
+    selectAircraft(catalogSpecs.length - 1);
+    showBanner('ÖZEL TASARIM FİLOYA KAYDEDİLDİ: ' + custom.name, 'good', 3.2);
+  };
+
+  document.getElementById('bResetSpec').onclick = () => {
+    activeSpec = cloneSpec(catalogSpecs[activeIdx]);
+    rebuildActiveModelFromSpec(activeSpec);
+    renderStudioEditor();
+    showBanner('Orijinal tasarım değerlerine dönüldü.', '', 2.2);
+  };
+
+  document.getElementById('bExportJson').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(activeSpec, null, 2)], { type: 'application/json' }));
+    a.download = activeSpec.id + '_tasarim.json'; a.click();
+  };
+
+  document.getElementById('bStudioXray').onclick = () => {
+    document.getElementById('bXray').click();
+    document.getElementById('bStudioXray').classList.toggle('cyan', xrayOn);
+    document.getElementById('bStudioXray').classList.toggle('on', xrayOn);
+  };
+}
+
+// Sekme değiştirici
+let activeTab = 'report';
+document.querySelectorAll('.drawer-tabs button').forEach(btn => {
+  btn.onclick = () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.drawer-tabs button').forEach(b => b.setAttribute('aria-selected', String(b === btn)));
+    document.getElementById('paneReport').classList.toggle('hidden', activeTab !== 'report');
+    document.getElementById('paneStudio').classList.toggle('hidden', activeTab !== 'studio');
+    document.getElementById('panePolar').classList.toggle('hidden', activeTab !== 'polar');
+    if (activeTab === 'studio') renderStudioEditor();
+    if (activeTab === 'polar') drawPolarCharts(document.getElementById('polarCL'), document.getElementById('polarLD'), model);
+  };
+});
+
+/* ============ 3) THREE.JS SAHNE + GİMBAL KAMERA ============ */
 const glCanvas = document.getElementById('gl');
 const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -364,14 +687,17 @@ scene.background = new THREE.Color(0x0c131b);
 scene.fog = new THREE.FogExp2(0xc4d9eb, 0.00040);
 
 const camera = new THREE.PerspectiveCamera(48, 1, 0.05, 2900);
+const gimbalCam = new THREE.PerspectiveCamera(36, 248 / 152, 0.2, 2200);
+let gimbalZoom = 1;
 const orbit = new OrbitControls(camera, glCanvas);
 orbit.enableDamping = true; orbit.dampingFactor = 0.07;
 
-scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x3b4938, 0.94));
+const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x3b4938, 0.94);
+scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xfff1dc, 2.35);
 sun.position.set(80, 65, -65); sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 240 });
+Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 240 });
 scene.add(sun, sun.target);
 
 const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.9);
@@ -391,7 +717,7 @@ function disposeMeshGroup(grp) {
   });
 }
 
-/* ============ 3) SES & GAMEPAD ============ */
+/* ============ 4) SES (MOTOR + RÜZGÂR + KATAPULT + TERMİK VARİO) & GAMEPAD ============ */
 let audioCtx = null, audioOn = false, motorOsc = null, motorGain = null, windGain = null;
 function initAudio() {
   if (audioCtx) return;
@@ -407,11 +733,11 @@ function initAudio() {
   windGain = audioCtx.createGain(); windGain.gain.value = 0;
   src.connect(wF).connect(windGain).connect(audioCtx.destination); src.start();
 }
-function playBeep(freq = 880, dur = 0.14) {
+function playBeep(freq = 880, dur = 0.14, vol = 0.11) {
   if (!audioOn || !audioCtx) return;
   const o = audioCtx.createOscillator(), g = audioCtx.createGain();
   o.type = 'sine'; o.frequency.value = freq;
-  g.gain.setValueAtTime(0.11, audioCtx.currentTime);
+  g.gain.setValueAtTime(vol, audioCtx.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
   o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur);
 }
@@ -431,9 +757,9 @@ function playCatapultWhoosh() {
 
 let gpMode = 'console', activeGamepad = null;
 const sensPresets = [
-  { label: '⚡ Hassas RC',  dz: 0.015, expo: 0.20, gain: 1.00 }, // Gerçek uçak kumandası: en ufak dokunuş anında tepki verir!
-  { label: '⚡ %0 Lineer',  dz: 0.010, expo: 0.00, gain: 1.00 }, // Tam doğrusal ham RC tepkisi
-  { label: '⚡ Yumuşak',    dz: 0.045, expo: 0.45, gain: 0.85 }, // Oyun kolu için merkezde yumuşak
+  { label: '⚡ RC', dz: 0.015, expo: 0.20, gain: 1.00 },
+  { label: '⚡ Lin', dz: 0.010, expo: 0.00, gain: 1.00 },
+  { label: '⚡ Soft', dz: 0.045, expo: 0.45, gain: 0.85 },
 ];
 let sensIdx = 0;
 const gpPrevBtn = new Array(20).fill(false);
@@ -456,11 +782,11 @@ function pollGamepad(dt) {
   for (let i = 0; i < pads.length; i++) if (pads[i]?.connected) { pad = pads[i]; break; }
   const badge = document.getElementById('gpBadge'), gpNameEl = document.getElementById('gpName');
   if (!pad) {
-    if (activeGamepad) { activeGamepad = null; badge.textContent = '🎮 Kol Yok'; badge.classList.remove('connected'); gpNameEl.textContent = 'Klavye Aktif'; }
+    if (activeGamepad) { activeGamepad = null; badge.textContent = 'Yok'; badge.classList.remove('connected'); gpNameEl.textContent = 'Klavye Aktif'; }
     return null;
   }
   if (!activeGamepad || activeGamepad.index !== pad.index) {
-    activeGamepad = pad; badge.textContent = '🎮 Bağlı'; badge.classList.add('connected');
+    activeGamepad = pad; badge.textContent = 'Bağlı'; badge.classList.add('connected');
     gpNameEl.textContent = pad.id.replace(/\(.*?\)/g, '').trim() || 'Oyun Kolu';
     showBanner('OYUN KOLU BAĞLANDI: ' + gpNameEl.textContent, 'good', 3.0);
     rumble(140, 0.35, 0.2);
@@ -472,13 +798,14 @@ function pollGamepad(dt) {
   const val  = (idx) => bt[idx] ? bt[idx].value : 0;
 
   if (pressed(0)) { if (catState === 'ready') fireCatapult(); else triggerDrop(); }
+  if (pressed(2)) document.getElementById('bFlap').click();
   if (pressed(3)) document.getElementById('bCam').click();
   if (pressed(5)) document.getElementById('bAssist').click();
   if (pressed(9)) setMode(appMode);
   if (pressed(12)) setPitchTrim(pitchTrim + 0.025);
   if (pressed(13)) setPitchTrim(pitchTrim - 0.025);
-  if (pressed(14)) selectAircraft((activeIdx + AIRCRAFT_CATALOG.length - 1) % AIRCRAFT_CATALOG.length);
-  if (pressed(15)) selectAircraft((activeIdx + 1) % AIRCRAFT_CATALOG.length);
+  if (pressed(14)) selectAircraft((activeIdx + catalogSpecs.length - 1) % catalogSpecs.length);
+  if (pressed(15)) selectAircraft((activeIdx + 1) % catalogSpecs.length);
 
   let pitch = 0, roll = 0, yaw = 0;
   const brake = held(4) || held(1);
@@ -489,7 +816,6 @@ function pollGamepad(dt) {
     if (lt > 0.03) setThrottle(throttle - lt * dt * 0.78);
     if (Math.abs(ry) > 0.08 && rt < 0.03 && lt < 0.03) setThrottle(throttle - ry * dt * 0.65);
   } else {
-    // Gerçek USB RC Kumanda (Mod-2): sol Y doğrudan gaz, sol X dümen, sağ X yatış, sağ Y yunuslama (en ufak dokunuş aktif!)
     const rawThr = ax[1] ?? 0;
     setThrottle(Math.max(0, Math.min(1, (-rawThr + 1) * 0.5)));
     yaw = lx; roll = rx; pitch = ry;
@@ -498,30 +824,55 @@ function pollGamepad(dt) {
 }
 addEventListener('gamepadconnected', () => pollGamepad(0.016));
 
-/* ============ 4) UÇAK DEĞİŞTİRME, MODLAR, RÜZGÂR & MANUEL TRİM ============ */
+/* ============ 5) DURUMLAR, MODLAR, OTOPİLOT, FLAP, GECE, X-RAY & GİMBAL ============ */
 let appMode = 'hangar', catState = 'none', catU = 0, catV = 0;
 let camMode = 0;
-const camNames = ['C · Takip', 'C · Kokpit FPV', 'C · Serbest', 'C · Kule'];
-// VARSAYILAN: TAM MANUEL (gerçekçi pilotaj — kumandayı bırakınca kendi düzeltmez!)
-let fbwaOn = false, wireOn = false, vecOn = false;
-let throttle = 0, pitchTrim = 0;
+const camNames = ['C·Takip', 'C·FPV', 'C·Serbest', 'C·Kule'];
+
+const flightModes = [
+  { id: 'manual', label: 'M·Manuel', cls: 'on',        sub: 'Tam Manuel · Gerçekçi' },
+  { id: 'fbwa',   label: 'M·FBWA',   cls: 'cyan on',   sub: 'FBWA Denge Yardımlı' },
+  { id: 'auto',   label: 'M·AUTO',   cls: 'ok on',     sub: 'Tam Otonom TEKNOFEST' },
+  { id: 'rtl',    label: 'M·RTL',    cls: 'violet on', sub: 'Otonom Eve Dön & İn' },
+];
+let fModeIdx = 0;
+
+const flapSteps = [
+  { val: 0.0, label: 'N·Flap 0°' },
+  { val: 0.5, label: 'N·Flap 15°' },
+  { val: 1.0, label: 'N·Flap 35°' },
+];
+let flapIdx = 0;
+
+const todList = [
+  { id: 'day',    label: '☀ Gündüz' },
+  { id: 'sunset', label: '🌅 Batım' },
+  { id: 'night',  label: '🌙 Gece' },
+];
+let todIdx = 0;
+
 const windPresets = [
-  { label: '🌬 Esinti 2.5 m/s', speed: 2.5, dir: 0.45, turb: 0.65 },
-  { label: '🌬 Rüzgâr 6 m/s',   speed: 6.0, dir: 0.65, turb: 1.45 },
-  { label: '🌬 Sakin 0 m/s',    speed: 0.0, dir: 0.0,  turb: 0.0  },
+  { label: '🌬 2.5', speed: 2.5, dir: 0.45, turb: 0.65 },
+  { label: '🌬 6.0', speed: 6.0, dir: 0.65, turb: 1.45 },
+  { label: '🌬 0.0', speed: 0.0, dir: 0.0,  turb: 0.0  },
 ];
 let windIdx = 0;
+
+let wireOn = false, vecOn = false, xrayOn = false, gimbalOn = true;
+let throttle = 0, pitchTrim = 0;
 let passedGates = 0, nextGateIdx = 0;
 let missionStartT = 0, maxSpdSeen = 0, landedClean = false, wasAirborne = false;
-let bannerTimer = 0, lastStallBeep = 0;
+let bannerTimer = 0, lastStallBeep = 0, lastVarioBeep = 0, radarTick = 0;
+const radarTrail = [];
 const kbdStick = { pitch: 0, roll: 0, yaw: 0 };
-
 const keys = new Set();
+
 const bannerEl = document.getElementById('banner');
 const thrSlider = document.getElementById('thrSlider'), thrVal = document.getElementById('thrVal');
 const trimSlider = document.getElementById('trimSlider'), trimVal = document.getElementById('trimVal');
-const drawerEl = document.getElementById('drawer'), missionEl = document.getElementById('missionBox');
-const dockEl = document.getElementById('flightDock'), actBtn = document.getElementById('bAction');
+const drawerEl = document.getElementById('drawer'), gcsLeftEl = document.getElementById('gcsLeft');
+const dockEl = document.getElementById('flightDock'), gimbalBoxEl = document.getElementById('gimbalBox');
+const actBtn = document.getElementById('bAction'), vtolBtn = document.getElementById('bVtolMode');
 
 function showBanner(msg, cls = '', sec = 3.2) {
   bannerEl.textContent = msg; bannerEl.className = 'banner show ' + cls; bannerTimer = sec;
@@ -537,129 +888,224 @@ function setPitchTrim(v) {
   trimSlider.value = pct;
   trimVal.textContent = (pct > 0 ? '+' : '') + pct + '%';
 }
+function setFlightMode(idx) {
+  fModeIdx = idx % flightModes.length;
+  const fm = flightModes[fModeIdx];
+  const btn = document.getElementById('bAssist');
+  btn.className = fm.cls; btn.textContent = fm.label;
+  document.getElementById('gpSub').textContent = fm.sub;
+  document.getElementById('mAuto').textContent = fm.id.toUpperCase();
+  showBanner('UÇUŞ MODU: ' + fm.sub, fm.id === 'auto' ? 'good' : '', 2.5);
+}
+function updateVtolButton() {
+  const isVtol = !!model.spec.vtol;
+  vtolBtn.classList.toggle('hidden', !isVtol);
+  if (!isVtol) { updateTopSafe(); return; }
+  const lbl = sim.S.vtolMode === 'hover' ? 'X·HOVER' : (sim.S.vtolMode === 'transition' ? 'X·GEÇİŞ' : 'X·KANAT');
+  vtolBtn.textContent = lbl;
+  vtolBtn.classList.toggle('on', sim.S.vtolMode !== 'cruise');
+  updateTopSafe();
+}
 
-function selectAircraft(idx) {
-  activeIdx = idx;
-  model = fleetModels[idx];
+function rebuildActiveModelFromSpec(sp) {
+  model = makeModel(sp, { battOffset: sp._battOffset || 0 });
+  const prevState = sim ? { p: sim.S.p.slice(), v: sim.S.v.slice(), q: sim.S.q.slice(), vtolMode: sim.S.vtolMode } : null;
   sim = createSim(model);
+  if (appMode !== 'hangar' && prevState) {
+    sim.S.p = prevState.p; sim.S.v = prevState.v; sim.S.q = prevState.q;
+    if (model.spec.vtol) sim.S.vtolMode = prevState.vtolMode;
+  }
   disposeMeshGroup(rig?.root);
   rig = buildAircraftMesh(model);
   rig.aeroGroup.visible = vecOn;
   rig.setWireframe(wireOn);
+  rig.setXRay(xrayOn);
   scene.add(rig.root);
 
+  renderReport(model);
+  updateVtolButton();
+  if (activeTab === 'polar') drawPolarCharts(document.getElementById('polarCL'), document.getElementById('polarLD'), model);
+}
+
+function selectAircraft(idx) {
+  activeIdx = idx;
+  activeSpec = cloneSpec(catalogSpecs[idx]);
+  rebuildActiveModelFromSpec(activeSpec);
   selPlane.value = String(idx);
   fleetStrip.querySelectorAll('.fcard').forEach((c, i) => c.classList.toggle('active', i === idx));
-  renderReport(model);
+  if (activeTab === 'studio') renderStudioEditor();
   setMode(appMode);
-  showBanner(`${idx + 1}/10 · ${model.spec.name} (${model.mp.M.toFixed(2)} kg · ${(model.vMax * 3.6).toFixed(0)} km/s)`, 'good', 2.8);
+  showBanner(`${activeSpec.code || (idx + 1)} · ${activeSpec.name} (${model.mp.M.toFixed(2)} kg · ${(model.vMax * 3.6).toFixed(0)} km/s)`, 'good', 2.6);
 }
 
 function fireCatapult() {
   if (catState !== 'ready') return;
   catState = 'launching'; catU = 0; catV = 1.5;
   setThrottle(0.88); playCatapultWhoosh(); rumble(360, 0.85, 0.75);
-  showBanner('PNÖMATİK KATAPULT ATEŞLENDİ! — Ray hızlanması 0 → 65 km/s', 'good', 2.6);
+  showBanner('PNÖMATİK KATAPULT ATEŞLENDİ! — 0 → 65 km/s', 'good', 2.4);
 }
 
 function setMode(mode) {
   appMode = mode; catState = 'none'; catU = 0; catV = 0;
   kbdStick.pitch = kbdStick.roll = kbdStick.yaw = 0;
   setPitchTrim(0);
+  flapIdx = 0;
+  document.getElementById('bFlap').textContent = flapSteps[0].label;
+  document.getElementById('bFlap').classList.remove('on');
   actBtn.classList.remove('on');
-  ['mHangar', 'mRunway', 'mPlatform', 'mAir'].forEach(id => document.getElementById(id).classList.remove('on'));
-  document.getElementById({ hangar: 'mHangar', pist: 'mRunway', platform: 'mPlatform', hava: 'mAir' }[mode]).classList.add('on');
+  ['mHangar', 'mRunway', 'mPlatform', 'mAir', 'mVtolPad'].forEach(id => document.getElementById(id).classList.remove('on'));
+  document.getElementById({ hangar: 'mHangar', pist: 'mRunway', platform: 'mPlatform', hava: 'mAir', vtolpad: 'mVtolPad' }[mode]).classList.add('on');
 
   const isHangar = mode === 'hangar';
   world.worldGroup.visible = !isHangar;
   world.studioGroup.visible = isHangar;
   fleetStrip.classList.toggle('hidden', !isHangar);
-  world.clearTrails(); world.resetGates();
+  world.clearTrails(); world.resetGates(); world.clearFx();
   world.droppedPod.visible = false; world.ccipRing.visible = false;
+  radarTrail.length = 0;
   passedGates = 0; nextGateIdx = 0;
   missionStartT = performance.now(); maxSpdSeen = 0; landedClean = false; wasAirborne = false;
 
   document.getElementById('mGates').textContent = '0 / ' + world.gates.length;
-  document.getElementById('mPayload').textContent = 'HAZIR (Space / A)';
+  document.getElementById('mPayload').textContent = 'HAZIR (Space)';
   document.getElementById('mHit').textContent = '—';
   document.getElementById('mLand').textContent = 'BEKLİYOR';
 
   scene.fog.density = isHangar ? 0.0 : 0.00040;
-  scene.background.setHex(isHangar ? 0x0c131b : 0x7cb0d9);
+  if (isHangar) scene.background.setHex(0x0c131b);
+  else world.setTimeOfDay(todList[todIdx].id, sun, hemiLight, false);
   rimLight.intensity = isHangar ? 1.15 : 0.15;
-  missionEl.classList.toggle('hidden', isHangar);
-  dockEl.style.display = isHangar ? 'none' : 'flex';
+
+  gcsLeftEl.classList.toggle('hidden', isHangar);
+  dockEl.classList.toggle('hidden', isHangar);
+  gimbalBoxEl.classList.toggle('hidden', isHangar || !gimbalOn);
 
   if (isHangar) {
     sim.reset('pist');
     rig.root.position.set(0, 0, 0); rig.root.quaternion.identity();
     orbit.enabled = true; orbit.target.set(0, 0.03, 0);
-    camera.position.set(1.65, 0.72, 1.75);
-    drawerEl.classList.remove('hidden'); document.getElementById('bInfo').classList.add('on');
+    camera.position.set(1.75, 0.76, 1.85);
+    drawerEl.classList.remove('collapsed'); document.getElementById('bInfo').classList.add('on');
     setThrottle(0.24);
   } else {
     sim.reset(mode);
     camMode = 0; document.getElementById('bCam').textContent = camNames[camMode];
     orbit.enabled = false;
-    drawerEl.classList.add('hidden'); document.getElementById('bInfo').classList.remove('on');
-    if (mode === 'pist') {
+    drawerEl.classList.add('collapsed'); document.getElementById('bInfo').classList.remove('on');
+    updateVtolButton();
+    if (mode === 'vtolpad') {
+      setThrottle(0.10); actBtn.textContent = 'Trim Sıfırla';
+      if (model.spec.vtol) {
+        showBanner('VTOL HELİPAD HAZIR — Gazı %55+ verip dikey kalk, havada X tuşuyla sabit kanada geç!', 'good', 5.0);
+      } else {
+        showBanner('Bu model sabit kanattır — VTOL dikey kalkış için 11. model SUNGUR-VTOL seç!', '', 4.2);
+      }
+    } else if (mode === 'pist') {
       setThrottle(0); actBtn.textContent = 'Trim Sıfırla';
-      showBanner('TAM MANUEL PİST KALKIŞI — Gaz ver (Shift/R2), hızlanınca S/↓ ile burnu kendin kaldır!', '', 4.5);
+      showBanner('PİST 09 KALKIŞI — Gaz ver (Shift/R), istersen M tuşuyla Tam Otonom AUTO dene!', '', 4.2);
     } else if (mode === 'platform') {
       catState = 'ready'; setThrottle(0.25);
       const p0 = world.catapult.railPos(0);
       sim.S.p = p0.slice(); sim.S.v = [0, 0, 0]; sim.S.q = qFromEuler(0, world.catapult.pitch, 0); sim.S.onGround = true;
-      actBtn.textContent = '🚀 Katapult Fırlat'; actBtn.classList.add('on');
+      actBtn.textContent = '🚀 Fırlat'; actBtn.classList.add('on');
       smoothCamPos.set(p0[0] - 4.6, p0[1] + 1.5, p0[2] + 2.8);
       smoothCamLook.set(p0[0] + 2.2, p0[1] + 0.6, p0[2]);
-      showBanner('KATAPULT RAYINDA HAZIR — Fırlat: Space / 🎮 A · Raydan çıkınca tam kontrol sende!', 'good', 4.5);
+      showBanner('KATAPULT RAYINDA HAZIR — Fırlat: Space / 🎮 A', 'good', 4.0);
     } else {
       setThrottle(sim.S.thr); wasAirborne = true; actBtn.textContent = 'Trim Sıfırla';
-      showBanner('TAM MANUEL HAVADA UÇUŞ — Otopilot kapalı: yatış, burun, gaz ve trim tamamen sende!', '', 4.2);
+      showBanner('HAVADA UÇUŞ — N: Flap · M: Tam Otonom AUTO · P: EO Gimbal · L: Gece Modu', '', 4.0);
     }
   }
 }
 
-/* ---- Olay Bağlantıları ---- */
+/* ---- BUTON & OLAY BAĞLANTILARI ---- */
 selPlane.onchange = (e) => selectAircraft(Number(e.target.value));
-document.getElementById('bPrev').onclick = () => selectAircraft((activeIdx + AIRCRAFT_CATALOG.length - 1) % AIRCRAFT_CATALOG.length);
-document.getElementById('bNext').onclick = () => selectAircraft((activeIdx + 1) % AIRCRAFT_CATALOG.length);
-document.getElementById('bCompare').onclick = () => document.getElementById('cmpModal').classList.add('open');
-document.getElementById('bCloseCmp').onclick = () => document.getElementById('cmpModal').classList.remove('open');
-document.getElementById('cmpModal').onclick = (e) => { if (e.target.id === 'cmpModal') e.target.classList.remove('open'); };
+document.getElementById('bPrev').onclick = () => selectAircraft((activeIdx + catalogSpecs.length - 1) % catalogSpecs.length);
+document.getElementById('bNext').onclick = () => selectAircraft((activeIdx + 1) % catalogSpecs.length);
+
+const cmpModal = document.getElementById('cmpModal');
+document.getElementById('bCompare').onclick = () => cmpModal.showModal();
+document.getElementById('bCloseCmp').onclick = () => cmpModal.close();
+cmpModal.onclick = (e) => { if (e.target === cmpModal) cmpModal.close(); };
 
 document.getElementById('mHangar').onclick = () => setMode('hangar');
 document.getElementById('mRunway').onclick = () => setMode('pist');
 document.getElementById('mPlatform').onclick = () => setMode('platform');
 document.getElementById('mAir').onclick = () => setMode('hava');
+document.getElementById('mVtolPad').onclick = () => {
+  if (!model.spec.vtol) {
+    const vIdx = catalogSpecs.findIndex(s => s.vtol);
+    if (vIdx >= 0) { activeIdx = vIdx; activeSpec = cloneSpec(catalogSpecs[vIdx]); rebuildActiveModelFromSpec(activeSpec); selPlane.value = String(vIdx); }
+  }
+  setMode('vtolpad');
+};
 
-document.getElementById('bAssist').onclick = (e) => {
-  fbwaOn = !fbwaOn;
-  e.target.classList.toggle('cyan', fbwaOn);
-  e.target.classList.add('on');
-  e.target.textContent = fbwaOn ? 'M · FBWA Otopilot' : 'M · Tam Manuel';
-  document.getElementById('gpSub').textContent = fbwaOn ? 'FBWA Yardımlı' : 'Tam Manuel · Gerçekçi';
-  showBanner(fbwaOn ? 'FBWA Otopilot Yardımı Açık (Otomatik Dengeleme)' : 'TAM MANUEL GERÇEKÇİ MOD — Tüm kontrol pilotta!', '', 2.6);
+document.getElementById('bAssist').onclick = () => setFlightMode(fModeIdx + 1);
+vtolBtn.onclick = () => {
+  if (!model.spec.vtol) return;
+  if (sim.S.vtolMode === 'hover') {
+    sim.setVtolMode('transition'); setThrottle(0.88);
+    showBanner('VTOL → SABİT KANAT GEÇİŞİ BAŞLADI! Hızlanınca kanat taşımayı devralacak.', 'good', 3.4);
+  } else {
+    sim.setVtolMode('hover'); setThrottle(0.50);
+    showBanner('VTOL Q-HOVER MODU — 4 Dikey rotor aktif! Gaz %50=Sabit, >%50 Tırman, <%50 İn.', 'good', 3.4);
+  }
+  updateVtolButton();
+};
+document.getElementById('bFlap').onclick = (e) => {
+  if (model.spec.tailType === 'tailless') { showBanner('Uçan kanatta ayrı flap yoktur (elevon kullanılır).', '', 2.2); return; }
+  flapIdx = (flapIdx + 1) % flapSteps.length;
+  sim.S.flap = flapSteps[flapIdx].val;
+  e.target.textContent = flapSteps[flapIdx].label;
+  e.target.classList.toggle('on', flapIdx > 0);
+  showBanner(`FLAP KADEMESİ: ${flapSteps[flapIdx].label} (Daha düşük stall hızı + iniş freni)`, '', 2.2);
+};
+document.getElementById('bTod').onclick = (e) => {
+  todIdx = (todIdx + 1) % todList.length;
+  const td = todList[todIdx];
+  e.target.textContent = td.label;
+  e.target.classList.toggle('violet', td.id === 'night');
+  e.target.classList.toggle('on', td.id !== 'day');
+  world.setTimeOfDay(td.id, sun, hemiLight, appMode === 'hangar');
+  showBanner('ATMOSFER: ' + td.label + (td.id === 'night' ? ' — Pist ALS & Uçak İniş Farı Aktif!' : ''), '', 2.6);
 };
 document.getElementById('bWind').onclick = (e) => {
   windIdx = (windIdx + 1) % windPresets.length;
   const wp = windPresets[windIdx];
-  e.target.textContent = wp.label;
-  e.target.classList.toggle('on', wp.speed > 0);
-  showBanner('Hava Durumu: ' + wp.label + (wp.turb > 0 ? ' + Türbülans' : ''), '', 2.4);
+  e.target.textContent = wp.label; e.target.classList.toggle('on', wp.speed > 0);
+  showBanner('Rüzgâr: ' + wp.label + (wp.turb > 0 ? ' + Türbülans' : ''), '', 2.2);
+};
+document.getElementById('bXray').onclick = (e) => {
+  xrayOn = !xrayOn; rig.setXRay(xrayOn);
+  e.target.classList.toggle('cyan', xrayOn); e.target.classList.toggle('on', xrayOn);
+  showBanner(xrayOn ? 'X-RAY İÇ YAPI AÇIK — Karbon Spar, 16 Sinir (Rib), LiPo Pil & Pixhawk' : 'X-Ray Kapalı', '', 2.6);
+};
+document.getElementById('bVec').onclick = (e) => { vecOn = !vecOn; rig.aeroGroup.visible = vecOn; e.target.classList.toggle('on', vecOn); };
+document.getElementById('bWire').onclick = (e) => { wireOn = !wireOn; rig.setWireframe(wireOn); e.target.classList.toggle('on', wireOn); };
+document.getElementById('bGimbal').onclick = (e) => {
+  gimbalOn = !gimbalOn; e.target.classList.toggle('on', gimbalOn);
+  gimbalBoxEl.classList.toggle('hidden', appMode === 'hangar' || !gimbalOn);
+};
+document.getElementById('bGimbalZoom').onclick = () => {
+  gimbalZoom = gimbalZoom === 1 ? 2.4 : 1;
+  gimbalCam.fov = gimbalZoom === 1 ? 36 : 16;
+  gimbalCam.updateProjectionMatrix();
+  document.getElementById('bGimbalZoom').textContent = gimbalZoom === 1 ? '1×' : '2.4× ZOOM';
+};
+document.getElementById('bToggleThermals').onclick = (e) => {
+  world.thermalGroup.visible = !world.thermalGroup.visible;
+  e.target.classList.toggle('on', world.thermalGroup.visible);
+  e.target.textContent = world.thermalGroup.visible ? '🌀 Termikler: Açık' : '🌀 Termikler: Gizli';
 };
 document.getElementById('bGpMode').onclick = (e) => {
   gpMode = gpMode === 'console' ? 'rc2' : 'console';
   e.target.classList.toggle('on', gpMode === 'rc2');
-  e.target.textContent = gpMode === 'console' ? '🎮 Oyun Kolu' : '🎮 RC Mod-2';
-  document.getElementById('gpSub').textContent = gpMode === 'console' ? 'Xbox/PS · R2/L2 Gaz' : 'Gerçek RC Mod-2 · DZ %1.5';
-  showBanner(gpMode === 'rc2' ? 'GERÇEK RC MOD-2 AKTİF — Ölü bölge %1.5, en hassas kumanda tepkisi!' : 'Oyun Kolu Modu (Xbox/PS)', '', 2.8);
+  e.target.textContent = gpMode === 'console' ? '🎮 Kol' : '🎮 RC2';
+  showBanner(gpMode === 'rc2' ? 'GERÇEK RC MOD-2 AKTİF' : 'Xbox/PS Oyun Kolu Modu', '', 2.4);
 };
 document.getElementById('bSens').onclick = (e) => {
   sensIdx = (sensIdx + 1) % sensPresets.length;
-  const sp = sensPresets[sensIdx];
-  e.target.textContent = sp.label;
-  showBanner(`Hassasiyet: ${sp.label} (Ölü bölge %${(sp.dz * 100).toFixed(1)}, Expo %${Math.round(sp.expo * 100)})`, '', 2.5);
+  e.target.textContent = sensPresets[sensIdx].label;
 };
 document.getElementById('bCam').onclick = (e) => {
   if (appMode === 'hangar') return;
@@ -667,26 +1113,32 @@ document.getElementById('bCam').onclick = (e) => {
   orbit.enabled = (camMode === 2);
   if (camMode === 2) { orbit.target.set(...sim.S.p); camera.position.set(sim.S.p[0] - 4, sim.S.p[1] + 2, sim.S.p[2] + 4); }
 };
-document.getElementById('bVec').onclick = (e) => { vecOn = !vecOn; rig.aeroGroup.visible = vecOn; e.target.classList.toggle('on', vecOn); };
-document.getElementById('bWire').onclick = (e) => { wireOn = !wireOn; rig.setWireframe(wireOn); e.target.classList.toggle('on', wireOn); };
-document.getElementById('bInfo').onclick = (e) => { const h = drawerEl.classList.toggle('hidden'); e.target.classList.toggle('on', !h); };
+document.getElementById('bInfo').onclick = (e) => {
+  const c = drawerEl.classList.toggle('collapsed'); e.target.classList.toggle('on', !c);
+};
 document.getElementById('bAudio').onclick = (e) => {
   initAudio(); if (audioCtx.state === 'suspended') audioCtx.resume();
-  audioOn = !audioOn; e.target.classList.toggle('on', audioOn); e.target.textContent = audioOn ? 'Ses: Açık' : 'Ses: Kapalı';
+  audioOn = !audioOn; e.target.classList.toggle('on', audioOn);
+  e.target.textContent = audioOn ? '🔊' : '🔇';
 };
-document.getElementById('bGlb').onclick = () => {
-  const prev = rig.aeroGroup.visible; rig.aeroGroup.visible = false;
+document.getElementById('bExportSvg').onclick = () => {
+  exportCutSheetSVG(model);
+  showBanner('1:1 MM LAZER / SICAK TEL KESİM PAFTASI (.SVG) İNDİRİLDİ!', 'good', 3.0);
+};
+document.getElementById('bExportGlb').onclick = () => {
+  const prevA = rig.aeroGroup.visible, prevX = rig.xrayGroup.visible;
+  rig.aeroGroup.visible = false; rig.setXRay(false);
   new GLTFExporter().parse(rig.airframe, (buf) => {
-    rig.aeroGroup.visible = prev;
+    rig.aeroGroup.visible = prevA; rig.setXRay(prevX);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([buf], { type: 'model/gltf-binary' }));
     a.download = model.spec.id + '.glb'; a.click();
+    showBanner('3B MODEL (.GLB) DIŞA AKTARILDI!', 'good', 2.5);
   }, console.error, { binary: true });
 };
 actBtn.onclick = () => {
   if (catState === 'ready') { fireCatapult(); return; }
-  setPitchTrim(0);
-  showBanner('Yunuslama trimi sıfırlandı (0%)', '', 1.8);
+  setPitchTrim(0); showBanner('Yunuslama trimi sıfırlandı (0%)', '', 1.6);
 };
 document.getElementById('bDrop').onclick = () => triggerDrop();
 document.getElementById('bReset').onclick = () => setMode(appMode);
@@ -706,6 +1158,7 @@ function triggerDrop() {
 }
 
 addEventListener('keydown', (e) => {
+  if (cmpModal.open) return;
   const k = e.code;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(k)) e.preventDefault();
   keys.add(k);
@@ -713,11 +1166,17 @@ addEventListener('keydown', (e) => {
   else if (k === 'Digit2') setMode('pist');
   else if (k === 'Digit3') setMode('platform');
   else if (k === 'Digit4') setMode('hava');
-  else if (k === 'BracketLeft') selectAircraft((activeIdx + AIRCRAFT_CATALOG.length - 1) % AIRCRAFT_CATALOG.length);
-  else if (k === 'BracketRight') selectAircraft((activeIdx + 1) % AIRCRAFT_CATALOG.length);
+  else if (k === 'Digit5') document.getElementById('mVtolPad').click();
+  else if (k === 'BracketLeft') selectAircraft((activeIdx + catalogSpecs.length - 1) % catalogSpecs.length);
+  else if (k === 'BracketRight') selectAircraft((activeIdx + 1) % catalogSpecs.length);
   else if (k === 'KeyT') setPitchTrim(pitchTrim + 0.03);
   else if (k === 'KeyG') setPitchTrim(pitchTrim - 0.03);
   else if (k === 'KeyM') document.getElementById('bAssist').click();
+  else if (k === 'KeyN') document.getElementById('bFlap').click();
+  else if (k === 'KeyX') vtolBtn.click();
+  else if (k === 'KeyL') document.getElementById('bTod').click();
+  else if (k === 'KeyU') document.getElementById('bXray').click();
+  else if (k === 'KeyP') document.getElementById('bGimbal').click();
   else if (k === 'KeyC') document.getElementById('bCam').click();
   else if (k === 'KeyV') document.getElementById('bVec').click();
   else if (k === 'KeyI') document.getElementById('bInfo').click();
@@ -726,19 +1185,19 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
 
-/* ============ 5) ÇUBUK & HUD ÇİZİMİ ============ */
+/* ============ 6) ÇUBUK & PRO HAVACILIK HUD ÇİZİMİ ============ */
 const sctx = document.getElementById('stickCanvas').getContext('2d');
 function drawSticks(inp) {
-  sctx.clearRect(0, 0, 132, 54);
+  sctx.clearRect(0, 0, 128, 52);
   const drawBox = (cx, cy, x, y, lbl) => {
-    sctx.strokeStyle = 'rgba(148,163,184,0.35)'; sctx.lineWidth = 1; sctx.strokeRect(cx - 22, cy - 22, 44, 44);
-    sctx.beginPath(); sctx.moveTo(cx - 22, cy); sctx.lineTo(cx + 22, cy); sctx.moveTo(cx, cy - 22); sctx.lineTo(cx, cy + 22); sctx.stroke();
+    sctx.strokeStyle = 'rgba(148,163,184,0.35)'; sctx.lineWidth = 1; sctx.strokeRect(cx - 21, cy - 21, 42, 42);
+    sctx.beginPath(); sctx.moveTo(cx - 21, cy); sctx.lineTo(cx + 21, cy); sctx.moveTo(cx, cy - 21); sctx.lineTo(cx, cy + 21); sctx.stroke();
     sctx.fillStyle = activeGamepad ? '#34d399' : '#22d3ee';
-    sctx.beginPath(); sctx.arc(cx + x * 18, cy + y * 18, 4.2, 0, Math.PI * 2); sctx.fill();
-    sctx.fillStyle = '#94a3b8'; sctx.font = '600 8px monospace'; sctx.fillText(lbl, cx - 20, cy + 20);
+    sctx.beginPath(); sctx.arc(cx + x * 17, cy + y * 17, 4, 0, Math.PI * 2); sctx.fill();
+    sctx.fillStyle = '#94a3b8'; sctx.font = '600 8px monospace'; sctx.fillText(lbl, cx - 19, cy + 19);
   };
-  if (gpMode === 'rc2') { drawBox(33, 27, inp.yaw, 1 - throttle * 2, 'T/Y'); drawBox(99, 27, inp.roll, inp.pitch, 'R/P'); }
-  else { drawBox(33, 27, inp.roll, inp.pitch, 'R/P'); drawBox(99, 27, inp.yaw, 1 - throttle * 2, 'Y/T'); }
+  if (gpMode === 'rc2') { drawBox(32, 26, inp.yaw, 1 - throttle * 2, 'T/Y'); drawBox(96, 26, inp.roll, inp.pitch, 'R/P'); }
+  else { drawBox(32, 26, inp.roll, inp.pitch, 'R/P'); drawBox(96, 26, inp.yaw, 1 - throttle * 2, 'Y/T'); }
 }
 
 const hudCanvas = document.getElementById('hudCanvas');
@@ -749,85 +1208,118 @@ function drawHUD() {
   if (appMode === 'hangar') return;
   const S = sim.S, info = S.info, ang = euler(S.q);
   const cx = w * 0.5, cy = h * 0.5;
-  const col = info.stall > 0.55 ? '#f43f5e' : '#22d3ee';
+  const col = info.stall > 0.55 ? '#f43f5e' : (S.batt.lowWarn ? '#f59e0b' : '#22d3ee');
 
   hctx.save();
   hctx.strokeStyle = col; hctx.fillStyle = col; hctx.lineWidth = 1.6;
-  hctx.font = '600 12px ui-monospace, Consolas, monospace';
+  hctx.font = '600 11.5px ui-monospace, Consolas, monospace';
 
+  // Suni Ufuk
   hctx.save();
-  hctx.beginPath(); hctx.rect(cx - 135, cy - 108, 270, 216); hctx.clip();
+  hctx.beginPath(); hctx.rect(cx - 130, cy - 104, 260, 208); hctx.clip();
   hctx.translate(cx, cy); hctx.rotate(ang.roll);
   const pitchDeg = ang.pitch / DEG;
   for (let d = -40; d <= 40; d += 10) {
-    const y = (pitchDeg - d) * 4.2;
-    if (Math.abs(y) > 122) continue;
-    const half = d === 0 ? 96 : 44;
+    const y = (pitchDeg - d) * 4.0;
+    if (Math.abs(y) > 118) continue;
+    const half = d === 0 ? 92 : 42;
     hctx.beginPath(); hctx.setLineDash(d < 0 ? [5, 4] : []);
-    hctx.moveTo(-half, y); hctx.lineTo(-16, y); hctx.moveTo(16, y); hctx.lineTo(half, y); hctx.stroke();
-    if (d !== 0) { hctx.fillText(String(d), half + 5, y + 4); hctx.fillText(String(d), -half - 24, y + 4); }
+    hctx.moveTo(-half, y); hctx.lineTo(-15, y); hctx.moveTo(15, y); hctx.lineTo(half, y); hctx.stroke();
+    if (d !== 0) { hctx.fillText(String(d), half + 4, y + 4); hctx.fillText(String(d), -half - 22, y + 4); }
   }
   hctx.restore();
 
+  // Merkez burun artısı + Flight Path Vector (Hız Vektörü!)
   hctx.beginPath();
-  hctx.moveTo(cx - 18, cy); hctx.lineTo(cx - 6, cy); hctx.lineTo(cx, cy + 5); hctx.lineTo(cx + 6, cy); hctx.lineTo(cx + 18, cy);
+  hctx.moveTo(cx - 17, cy); hctx.lineTo(cx - 6, cy); hctx.lineTo(cx, cy + 5); hctx.lineTo(cx + 6, cy); hctx.lineTo(cx + 17, cy);
   hctx.strokeStyle = '#f59e0b'; hctx.lineWidth = 2.2; hctx.stroke();
+  if (!S.onGround && info.V > 4) {
+    const fpvY = cy + Math.max(-70, Math.min(70, (info.aoa / DEG) * 4.0));
+    const fpvX = cx + Math.max(-80, Math.min(80, (-info.beta / DEG) * 4.0));
+    hctx.strokeStyle = '#34d399'; hctx.lineWidth = 1.6;
+    hctx.beginPath(); hctx.arc(fpvX, fpvY, 5.5, 0, Math.PI * 2);
+    hctx.moveTo(fpvX - 13, fpvY); hctx.lineTo(fpvX - 6, fpvY);
+    hctx.moveTo(fpvX + 6, fpvY); hctx.lineTo(fpvX + 13, fpvY);
+    hctx.moveTo(fpvX, fpvY - 6); hctx.lineTo(fpvX, fpvY - 12); hctx.stroke();
+  }
 
-  const lx = Math.max(24, cx - 224);
-  hctx.fillStyle = 'rgba(10,15,22,0.72)'; hctx.fillRect(lx - 10, cy - 52, 98, 104);
-  hctx.strokeStyle = 'rgba(34,211,238,0.4)'; hctx.lineWidth = 1; hctx.strokeRect(lx - 10, cy - 52, 98, 104);
-  hctx.fillStyle = '#94a3b8'; hctx.fillText('HIZ (IAS)', lx, cy - 34);
-  hctx.fillStyle = info.V < model.stall.Vs * 1.1 && !S.onGround ? '#f43f5e' : '#fff';
-  hctx.font = '700 22px ui-monospace, Consolas, monospace'; hctx.fillText((info.V * 3.6).toFixed(0), lx, cy - 6);
-  hctx.font = '600 11px ui-monospace, Consolas, monospace';
-  hctx.fillStyle = '#94a3b8'; hctx.fillText('km/s (' + info.V.toFixed(1) + ' m/s)', lx, cy + 12);
-  hctx.fillStyle = '#f59e0b'; hctx.fillText('Vs: ' + (model.stall.Vs * 3.6).toFixed(0) + ' km/s', lx, cy + 30);
-  hctx.fillText('AoA: ' + (info.aoa / DEG).toFixed(1) + '°', lx, cy + 45);
+  // Sol kutu: HIZ / STALL / AoA / FLAP
+  const lx = Math.max(20, cx - 222);
+  hctx.fillStyle = 'rgba(9,14,22,0.74)'; hctx.fillRect(lx - 10, cy - 58, 102, 118);
+  hctx.strokeStyle = 'rgba(34,211,238,0.4)'; hctx.lineWidth = 1; hctx.strokeRect(lx - 10, cy - 58, 102, 118);
+  hctx.fillStyle = '#94a3b8'; hctx.fillText('HIZ (IAS)', lx, cy - 41);
+  const vsNow = (info.ctrl?.flap || 0) > 0.3 ? model.stallFlap.Vs : model.stall.Vs;
+  hctx.fillStyle = info.V < vsNow * 1.1 && !S.onGround && S.vtolBlend < 0.4 ? '#f43f5e' : '#fff';
+  hctx.font = '700 21px ui-monospace, Consolas, monospace'; hctx.fillText((info.V * 3.6).toFixed(0), lx, cy - 14);
+  hctx.font = '600 10.5px ui-monospace, Consolas, monospace';
+  hctx.fillStyle = '#94a3b8'; hctx.fillText('km/s (' + info.V.toFixed(1) + ' m/s)', lx, cy + 4);
+  hctx.fillStyle = '#f59e0b'; hctx.fillText('Vs: ' + (vsNow * 3.6).toFixed(0) + ' km/s', lx, cy + 21);
+  hctx.fillText('AoA: ' + (info.aoa / DEG).toFixed(1) + '°', lx, cy + 36);
+  const flapDeg = Math.round((info.ctrl?.flap || 0) * 35);
+  hctx.fillStyle = flapDeg > 0 ? '#34d399' : '#64748b';
+  hctx.fillText('FLAP: ' + flapDeg + '°', lx, cy + 51);
 
-  const rx = Math.min(w - 114, cx + 136);
-  hctx.fillStyle = 'rgba(10,15,22,0.72)'; hctx.fillRect(rx - 10, cy - 52, 98, 104);
-  hctx.strokeStyle = 'rgba(34,211,238,0.4)'; hctx.strokeRect(rx - 10, cy - 52, 98, 104);
-  hctx.fillStyle = '#94a3b8'; hctx.fillText('İRTİFA (AGL)', rx, cy - 34);
-  hctx.fillStyle = '#fff'; hctx.font = '700 22px ui-monospace, Consolas, monospace'; hctx.fillText(info.alt.toFixed(1), rx, cy - 6);
-  hctx.font = '600 11px ui-monospace, Consolas, monospace';
-  hctx.fillStyle = S.v[1] >= 0 ? '#34d399' : '#fb923c'; hctx.fillText('V/S: ' + (S.v[1] >= 0 ? '+' : '') + S.v[1].toFixed(1) + ' m/s', rx, cy + 12);
-  hctx.fillStyle = '#cbd5e1'; hctx.fillText('G: ' + (info.Gload || 1).toFixed(2) + ' g', rx, cy + 30);
+  // Sağ kutu: İRTİFA / V-S / G / L-D / TERMİK
+  const rx = Math.min(w - 114, cx + 132);
+  hctx.fillStyle = 'rgba(9,14,22,0.74)'; hctx.fillRect(rx - 10, cy - 58, 102, 118);
+  hctx.strokeStyle = 'rgba(34,211,238,0.4)'; hctx.strokeRect(rx - 10, cy - 58, 102, 118);
+  hctx.fillStyle = '#94a3b8'; hctx.fillText('İRTİFA (AGL)', rx, cy - 41);
+  hctx.fillStyle = '#fff'; hctx.font = '700 21px ui-monospace, Consolas, monospace'; hctx.fillText(info.alt.toFixed(1), rx, cy - 14);
+  hctx.font = '600 10.5px ui-monospace, Consolas, monospace';
+  hctx.fillStyle = S.v[1] >= 0 ? '#34d399' : '#fb923c'; hctx.fillText('V/S: ' + (S.v[1] >= 0 ? '+' : '') + S.v[1].toFixed(1), rx, cy + 4);
+  hctx.fillStyle = '#cbd5e1'; hctx.fillText('G: ' + (info.Gload || 1).toFixed(2) + ' g', rx, cy + 21);
   const ldNow = info.D > 0.1 ? (info.L / info.D) : 0;
-  hctx.fillText('L/D: ' + Math.max(-20, Math.min(35, ldNow)).toFixed(1), rx, cy + 45);
+  hctx.fillText('L/D: ' + Math.max(-20, Math.min(35, ldNow)).toFixed(1), rx, cy + 36);
+  hctx.fillStyle = info.thermal > 0.35 ? '#34d399' : '#64748b';
+  hctx.fillText(info.thermal > 0.35 ? ('▲ TERM +' + info.thermal.toFixed(1)) : 'TERMİK: 0.0', rx, cy + 51);
 
+  // Üst Pusula + Mod + Pil Bandı (dinamik topSafe altında, asla çakışmaz!)
+  const hudTop = topSafePx + 2;
   const hdgDeg = ((-ang.heading / DEG) % 360 + 360) % 360;
-  hctx.fillStyle = 'rgba(10,15,22,0.72)'; hctx.fillRect(cx - 148, 56, 296, 30);
-  hctx.strokeStyle = 'rgba(34,211,238,0.35)'; hctx.strokeRect(cx - 148, 56, 296, 30);
-  hctx.fillStyle = '#fff'; hctx.textAlign = 'center'; hctx.font = '700 12px ui-monospace, Consolas, monospace';
-  const trimPct = Math.round(pitchTrim * 100);
+  hctx.fillStyle = 'rgba(9,14,22,0.78)'; hctx.fillRect(cx - 184, hudTop, 368, 26);
+  hctx.strokeStyle = 'rgba(34,211,238,0.40)'; hctx.strokeRect(cx - 184, hudTop, 368, 26);
+  hctx.fillStyle = '#fff'; hctx.textAlign = 'center'; hctx.font = '700 11.2px ui-monospace, Consolas, monospace';
+  const vtolTxt = model.spec.vtol ? (' · ' + S.vtolMode.toUpperCase()) : '';
   hctx.fillText(
-    'HDG ' + String(Math.round(hdgDeg)).padStart(3, '0') + '° · GAZ ' + Math.round(throttle * 100) + '% · TRİM ' + (trimPct > 0 ? '+' : '') + trimPct + '% · RÜZ ' + windPresets[windIdx].speed.toFixed(1),
-    cx, 75
+    `HDG ${String(Math.round(hdgDeg)).padStart(3, '0')}° · GAZ ${Math.round(throttle * 100)}% · ${flightModes[fModeIdx].id.toUpperCase()}${vtolTxt} · ${S.batt.volts.toFixed(1)}V (${Math.round(S.batt.pct)}%)`,
+    cx, hudTop + 17
   );
 
+  // Navigasyon Hedef Oku
   const navTarget = nextGateIdx < world.gates.length
     ? { pos: world.gates[nextGateIdx].pos, label: 'PİLON #' + (nextGateIdx + 1) }
-    : (!S.payloadDropped ? { pos: world.targetPos, label: 'YÜK HEDEFİ' } : { pos: new THREE.Vector3(-40, 0, 0), label: 'PİST 09 İNİŞ' });
+    : (!S.payloadDropped ? { pos: world.targetPos, label: 'YÜK HEDEFİ' } : { pos: new THREE.Vector3(model.spec.vtol ? -116 : -40, 0, model.spec.vtol ? -16 : 0), label: model.spec.vtol ? 'VTOL H-PAD' : 'PİST 09 İNİŞ' });
   const dx = navTarget.pos.x - S.p[0], dz = navTarget.pos.z - S.p[2], dist = Math.hypot(dx, dz);
   const brg = Math.atan2(dz, dx) - (-ang.heading), rel = Math.atan2(Math.sin(brg), Math.cos(brg));
-  const ax = cx + Math.max(-108, Math.min(108, rel * 98));
+  const ax = cx + Math.max(-124, Math.min(124, rel * 104));
   hctx.fillStyle = '#22d3ee';
-  hctx.beginPath(); hctx.moveTo(ax, 90); hctx.lineTo(ax - 6, 100); hctx.lineTo(ax + 6, 100); hctx.closePath(); hctx.fill();
+  hctx.beginPath(); hctx.moveTo(ax, hudTop + 30); hctx.lineTo(ax - 6, hudTop + 40); hctx.lineTo(ax + 6, hudTop + 40); hctx.closePath(); hctx.fill();
   hctx.font = '600 11px ui-monospace, Consolas, monospace';
-  hctx.fillText(navTarget.label + ' · ' + Math.round(dist) + ' m', cx, 113);
+  hctx.fillText(navTarget.label + ' · ' + Math.round(dist) + ' m', cx, hudTop + 53);
 
   if (info.stall > 0.55 && !S.onGround) {
-    hctx.fillStyle = '#f43f5e'; hctx.font = '800 17px ui-monospace, Consolas, monospace';
-    hctx.fillText('⚠ STALL — BURNU İNDİR / GAZ VER', cx, cy + 132);
+    hctx.fillStyle = '#f43f5e'; hctx.font = '800 16px ui-monospace, Consolas, monospace';
+    hctx.fillText('⚠ STALL — BURNU İNDİR / GAZ VER', cx, cy + 128);
+  } else if (S.batt.lowWarn) {
+    hctx.fillStyle = '#f59e0b'; hctx.font = '800 14px ui-monospace, Consolas, monospace';
+    hctx.fillText(S.batt.dead ? '⚠ BATARYA BİTTİ — SÜZÜLEREK İNİŞ!' : '⚠ DÜŞÜK BATARYA — PİSTE DÖN (RTL)', cx, cy + 128);
   }
   hctx.restore();
 }
 
-/* ============ 6) ANA DÖNGÜ ============ */
+/* ============ 7) ANA DÖNGÜ (FİZİK + GİMBAL PiP + RADAR + EFEKTLER) ============ */
+let topSafePx = 50;
+function updateTopSafe() {
+  const tb = document.getElementById('topbar');
+  if (!tb) return;
+  topSafePx = Math.ceil(tb.getBoundingClientRect().bottom + 8);
+  document.documentElement.style.setProperty('--top-safe', topSafePx + 'px');
+}
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setSize(w, h, false); hudCanvas.width = w; hudCanvas.height = h;
   camera.aspect = w / h; camera.updateProjectionMatrix();
+  updateTopSafe();
 }
 addEventListener('resize', resize); resize();
 
@@ -840,7 +1332,6 @@ function readInputs(dt) {
   if (keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('KeyR')) setThrottle(throttle + dt * 0.62);
   if (keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyF')) setThrottle(throttle - dt * 0.62);
 
-  // Klavyede gerçekçi yumuşak servo/çubuk tepkisi (aniden 0->100 sıçramaz, doğal hassasiyet verir)
   const targetP = (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0);
   const targetR = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   const targetY = (keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0);
@@ -869,13 +1360,19 @@ function readInputs(dt) {
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05);
   const nowS = performance.now() * 0.001;
+  const isNight = todList[todIdx].id === 'night';
   world.updateEnv(nowS, dt);
   if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0 && !sim.S.crashed) bannerEl.classList.remove('show'); }
 
   if (appMode === 'hangar') {
     pollGamepad(dt);
-    sim.S.info.ctrl = { pitch: Math.sin(nowS * 1.1) * 0.38, roll: Math.sin(nowS * 0.75) * 0.45, yaw: Math.sin(nowS * 0.9) * 0.35, thr: throttle };
-    rig.updateVisuals(sim.S, dt);
+    sim.S.vtolThr = model.spec.vtol ? 0.45 : 0;
+    sim.S.vtolBlend = model.spec.vtol ? 0.6 : 0;
+    sim.S.info.ctrl = {
+      pitch: Math.sin(nowS * 1.1) * 0.38, roll: Math.sin(nowS * 0.75) * 0.45,
+      yaw: Math.sin(nowS * 0.9) * 0.35, thr: throttle, flap: flapSteps[flapIdx].val,
+    };
+    rig.updateVisuals(sim.S, dt, isNight);
     orbit.update();
     sun.position.set(3.5, 4.5, 2.5); sun.target.position.set(0, 0, 0);
   } else {
@@ -883,12 +1380,13 @@ renderer.setAnimationLoop(() => {
     drawSticks(inp);
     const prevCrash = sim.S.crashed;
     const prevLanded = sim.S.payload && sim.S.payload.landed;
+    const fmId = flightModes[fModeIdx].id;
 
     if (catState === 'ready') {
       const p0 = world.catapult.railPos(0);
       sim.S.p = p0.slice(); sim.S.v = [0, 0, 0]; sim.S.q = qFromEuler(0, world.catapult.pitch, 0);
-      sim.S.info = { ...sim.S.info, V: 0, alt: p0[1], ctrl: { pitch: inp.pitch, roll: inp.roll, yaw: inp.yaw, thr: throttle } };
-      if (throttle > 0.75) fireCatapult();
+      sim.S.info = { ...sim.S.info, V: 0, alt: p0[1], ctrl: { pitch: inp.pitch, roll: inp.roll, yaw: inp.yaw, thr: throttle, flap: flapSteps[flapIdx].val } };
+      if (throttle > 0.75 || fmId === 'auto') fireCatapult();
     } else if (catState === 'launching') {
       catV += 34.0 * dt;
       catU += (catV * dt) / (world.catapult.railLen - 0.75);
@@ -896,11 +1394,11 @@ renderer.setAnimationLoop(() => {
       const pAng = world.catapult.pitch;
       sim.S.p = pR.slice(); sim.S.v = [catV * Math.cos(pAng), catV * Math.sin(pAng), 0];
       sim.S.q = qFromEuler(0, pAng, 0);
-      sim.S.info = { ...sim.S.info, V: catV, alt: pR[1], Gload: 3.5, ctrl: { pitch: 0.15, roll: 0, yaw: 0, thr: throttle } };
+      sim.S.info = { ...sim.S.info, V: catV, alt: pR[1], Gload: 3.5, ctrl: { pitch: 0.15, roll: 0, yaw: 0, thr: throttle, flap: 0 } };
       if (catU >= 1.0) {
         catState = 'done'; sim.S.onGround = false; wasAirborne = true;
         actBtn.textContent = 'Trim Sıfırla'; actBtn.classList.remove('on');
-        showBanner('RAYDAN AYRILDI! (' + (catV * 3.6).toFixed(0) + ' km/s) — Kontrol tamamen sende!', 'good', 2.8);
+        showBanner('RAYDAN AYRILDI! (' + (catV * 3.6).toFixed(0) + ' km/s)', 'good', 2.4);
       }
     } else {
       physAccum += dt;
@@ -908,15 +1406,32 @@ renderer.setAnimationLoop(() => {
       const wCfg = windPresets[windIdx];
       let steps = 0;
       while (physAccum >= fixedDt && steps < 8) {
-        // TAM MANUEL: Sıfır otomatik dengeleme! Yüzeyler doğrudan pilot girdisi + manuel trim ile hareket eder.
-        const baseCtrl = fbwaOn
-          ? sim.fbwa(inp)
-          : {
-              pitch: Math.max(-1, Math.min(1, pitchTrim + inp.pitch * 0.95)),
-              roll:  Math.max(-1, Math.min(1, inp.roll * 0.95)),
-              yaw:   Math.max(-1, Math.min(1, inp.yaw * 0.95)),
-            };
-        sim.step(fixedDt, { ...baseCtrl, thr: throttle, brake: inp.brake }, world.terrainHeight, wCfg);
+        let ctrlCmd;
+        if (fmId === 'auto' || fmId === 'rtl') {
+          const ap = sim.computeAutoPilot(fmId, {
+            gates: world.gates, nextGateIdx, targetPos: world.targetPos,
+            wasAirborne, wantLand: fmId === 'rtl',
+            onAutoDrop: () => triggerDrop(),
+          });
+          setThrottle(ap.thr);
+          ctrlCmd = ap;
+        } else if (fmId === 'fbwa') {
+          const fb = sim.fbwa(inp);
+          ctrlCmd = { ...fb, rawPitch: inp.pitch, rawRoll: inp.roll, rawYaw: inp.yaw, thr: throttle, flap: flapSteps[flapIdx].val, brake: inp.brake };
+        } else {
+          ctrlCmd = {
+            pitch: Math.max(-1, Math.min(1, pitchTrim + inp.pitch * 0.95)),
+            roll:  Math.max(-1, Math.min(1, inp.roll * 0.95)),
+            yaw:   Math.max(-1, Math.min(1, inp.yaw * 0.95)),
+            rawPitch: inp.pitch, rawRoll: inp.roll, rawYaw: inp.yaw,
+            thr: throttle, flap: flapSteps[flapIdx].val, brake: inp.brake,
+          };
+        }
+        sim.step(fixedDt, ctrlCmd, world.terrainHeight, wCfg, world.sampleThermal);
+        if (sim.S.touchdownEvent) {
+          world.spawnTouchdownPuff(sim.S.touchdownEvent.pos);
+          playBeep(260, 0.08, 0.09);
+        }
         physAccum -= fixedDt; steps++;
       }
     }
@@ -924,23 +1439,46 @@ renderer.setAnimationLoop(() => {
     const S = sim.S;
     rig.root.position.set(S.p[0], S.p[1], S.p[2]);
     rig.root.quaternion.set(S.q[1], S.q[2], S.q[3], S.q[0]);
-    rig.updateVisuals(S, dt);
+    rig.updateVisuals(S, dt, isNight);
+    updateVtolButton();
 
-    sun.position.set(S.p[0] + 55, S.p[1] + 50, S.p[2] - 45);
+    // Güneş & gölge takibi
+    const sunOff = todList[todIdx].id === 'sunset' ? [85, 22, -40] : [55, 50, -45];
+    sun.position.set(S.p[0] + sunOff[0], S.p[1] + sunOff[1], S.p[2] + sunOff[2]);
     sun.target.position.set(S.p[0], Math.max(0, S.p[1]), S.p[2]);
+
+    // LiPo Pil UI güncellemesi
+    const b = S.batt;
+    document.getElementById('battVolt').textContent = `${b.cells}S · ${b.volts.toFixed(1)}V`;
+    document.getElementById('battAmp').textContent = `${b.currentA.toFixed(1)}A · ${Math.round(b.powerW)}W`;
+    document.getElementById('battPct').textContent = `${Math.round(b.pct)}%`;
+    const bFill = document.getElementById('battFill');
+    bFill.style.width = b.pct.toFixed(1) + '%';
+    bFill.style.background = b.pct < 20 ? '#f43f5e' : (b.pct < 45 ? '#f59e0b' : '#34d399');
+    document.getElementById('battVolt').style.color = b.lowWarn ? '#f43f5e' : '#34d399';
+    document.getElementById('mAuto').textContent = (fmId === 'auto' || fmId === 'rtl') ? S.autoPhase : fmId.toUpperCase();
 
     if (!S.onGround && S.info.alt > 6) wasAirborne = true;
     maxSpdSeen = Math.max(maxSpdSeen, S.info.V * 3.6);
     document.getElementById('mStats').textContent = ((performance.now() - missionStartT) / 1000).toFixed(1) + 's · ' + maxSpdSeen.toFixed(0) + ' km/s';
 
-    if (wasAirborne && !landedClean && S.onGround && !S.crashed && Math.abs(S.p[2]) < 11 && Math.abs(S.p[0]) < 178 && S.info.V < 2.2) {
-      landedClean = true; document.getElementById('mLand').textContent = 'TAMAMLANDI ✓';
-      showBanner('MÜKEMMEL PİST İNİŞİ! Görev tamamlandı', 'good', 4.5); playBeep(1180, 0.25); rumble(150, 0.3, 0.3);
+    // Temiz pist veya VTOL H-pad inişi tespiti
+    const onRunwayClean = Math.abs(S.p[2]) < 11 && Math.abs(S.p[0]) < 178;
+    const onPadClean = model.spec.vtol && Math.hypot(S.p[0] + 116, S.p[2] + 16) < 8;
+    if (wasAirborne && !landedClean && S.onGround && !S.crashed && (onRunwayClean || onPadClean) && S.info.V < 2.4) {
+      landedClean = true; document.getElementById('mLand').textContent = onPadClean ? 'VTOL PAD ✓' : 'PİST ✓';
+      showBanner(onPadClean ? 'MÜKEMMEL VTOL DİKEY İNİŞİ!' : 'MÜKEMMEL PİST İNİŞİ! Görev tamamlandı', 'good', 4.5);
+      playBeep(1180, 0.25); rumble(150, 0.3, 0.3);
     }
+
+    // Kırım parçalanma + duman efekti!
     if (S.crashed && !prevCrash) {
+      world.spawnCrashBurst(S.p, S.v, model.spec.colors.accent);
       showBanner('KIRIM: ' + S.crashed + ' — Yeniden başlat: Enter / 🎮 Start', 'crash', 99);
       playBeep(170, 0.35); rumble(380, 1.0, 0.9);
     }
+
+    // Pilon geçiş kontrolü
     if (!S.crashed && nextGateIdx < world.gates.length) {
       const gt = world.gates[nextGateIdx];
       if (gt.pos.distanceTo(rig.root.position) < gt.radius) {
@@ -953,37 +1491,47 @@ renderer.setAnimationLoop(() => {
           const ng = world.gates[nextGateIdx];
           ng.mat.color.setHex(0x22d3ee); ng.mat.opacity = 0.85; ng.beamMat.color.setHex(0x22d3ee); ng.beamMat.opacity = 0.38;
           showBanner('PİLON #' + passedGates + ' GEÇİLDİ!', 'good', 2.0);
-        } else showBanner('PARKURU TAMAMLADIN! Dumanlı hedefe yük bırak (Space / 🎮 A)', 'good', 4.5);
+        } else showBanner('PARKURU TAMAMLADIN! Dumanlı hedefe yük bırak (Space / 🎮 A)', 'good', 4.2);
       }
     }
+
+    // CCIP Balistik Nişangâh
+    let ccipErr = 999;
     if (!S.payloadDropped && !S.onGround && S.info.alt > 3) {
       const vy = S.v[1], h0 = S.info.alt;
       const tFall = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * h0))) / G;
       const tx = S.p[0] + S.v[0] * tFall * 0.94, tz = S.p[2] + S.v[2] * tFall * 0.94;
       world.ccipRing.position.set(tx, world.terrainHeight(tx, tz) + 0.08, tz); world.ccipRing.visible = true;
+      ccipErr = Math.hypot(tx - world.targetPos.x, tz - world.targetPos.z);
     } else world.ccipRing.visible = false;
 
     if (S.payload) {
       world.droppedPod.visible = true; world.droppedPod.position.set(...S.payload.p);
       if (S.payload.landed && !prevLanded) {
+        world.spawnImpactDust(S.payload.impactPos);
         const err = Math.hypot(S.payload.impactPos[0] - world.targetPos.x, S.payload.impactPos[2] - world.targetPos.z);
         const pts = Math.max(0, Math.round(100 - err * 4));
         document.getElementById('mPayload').textContent = 'YERDE';
-        document.getElementById('mHit').textContent = err.toFixed(1) + ' m (' + pts + ' puan)';
+        document.getElementById('mHit').textContent = err.toFixed(1) + ' m (' + pts + 'p)';
         showBanner((err < 4 ? 'TAM İSABET! ' : err < 10 ? 'ÇOK YAKIN! ' : 'SAPMA: ') + err.toFixed(1) + ' m · ' + pts + ' puan', err < 10 ? 'good' : '', 4.5);
         playBeep(err < 10 ? 1200 : 340, 0.24);
       }
     }
+
     trailTick++;
     if (!S.onGround && S.info.V > 10 && trailTick % 2 === 0) {
       world.pushTrail(world.trails[0], rig.tipL.clone().applyMatrix4(rig.root.matrixWorld));
       world.pushTrail(world.trails[1], rig.tipR.clone().applyMatrix4(rig.root.matrixWorld));
     }
+    if (trailTick % 6 === 0) {
+      radarTrail.push([S.p[0], S.p[2]]);
+      if (radarTrail.length > 180) radarTrail.shift();
+    }
 
+    // Kamera kontrolü
     const planePos = rig.root.position;
     const fwd = new THREE.Vector3(1, 0, 0).applyQuaternion(rig.root.quaternion);
     const up = new THREE.Vector3(0, 1, 0).applyQuaternion(rig.root.quaternion);
-    // Stall yaklaşımında hafif aerodinamik titreşim (buffet) hissi
     const buffet = (!S.onGround && S.info.stall > 0.42) ? (S.info.stall - 0.42) * 0.09 : 0;
     const bx = buffet ? (Math.random() - 0.5) * buffet : 0;
     const by = buffet ? (Math.random() - 0.5) * buffet : 0;
@@ -1005,21 +1553,81 @@ renderer.setAnimationLoop(() => {
       camera.position.set(-86, 14.5, -28); camera.lookAt(planePos);
     }
 
+    // Ses + Termik Vario bipi
     if (audioOn && audioCtx) {
-      motorOsc.frequency.setTargetAtTime(85 + throttle * 310 + S.info.V * 2.8, audioCtx.currentTime, 0.05);
-      motorGain.gain.setTargetAtTime(S.crashed ? 0 : 0.025 + throttle * 0.075, audioCtx.currentTime, 0.05);
+      const freq = S.vtolBlend > 0.5 ? (115 + S.vtolThr * 240) : (85 + throttle * 310 + S.info.V * 2.8);
+      motorOsc.frequency.setTargetAtTime(freq, audioCtx.currentTime, 0.05);
+      motorGain.gain.setTargetAtTime(S.crashed || S.batt.dead ? 0 : 0.025 + Math.max(throttle, S.vtolThr) * 0.075, audioCtx.currentTime, 0.05);
       windGain.gain.setTargetAtTime(Math.min(0.08, S.info.V * 0.0022), audioCtx.currentTime, 0.05);
+      if (S.info.thermal > 0.55 && !S.onGround && performance.now() - lastVarioBeep > 360) {
+        lastVarioBeep = performance.now();
+        playBeep(680 + S.info.thermal * 160, 0.10, 0.06);
+      }
     }
     if (S.info.stall > 0.6 && !S.onGround && performance.now() - lastStallBeep > 420) {
       lastStallBeep = performance.now(); playBeep(1420, 0.08); rumble(120, 0.5, 0.25);
     }
+
+    // GCS Taktik Radar & Polar canlı çizgi güncellemesi
+    radarTick++;
+    if (radarTick % 2 === 0) {
+      drawRadar(document.getElementById('radarCanvas'), sim, world, radarTrail, windPresets[windIdx], nextGateIdx, (fmId === 'auto' || fmId === 'rtl') ? S.autoPhase : '');
+    }
+    if (activeTab === 'polar' && !drawerEl.classList.contains('collapsed') && radarTick % 6 === 0) {
+      drawPolarCharts(document.getElementById('polarCL'), document.getElementById('polarLD'), model, S.info.aoa / DEG, S.info.V);
+    }
+
+    // EO Gimbal Hedef Kamerası konum & bilgi güncellemesi
+    if (gimbalOn) {
+      const distT = Math.hypot(world.targetPos.x - S.p[0], world.targetPos.z - S.p[2]);
+      document.getElementById('gimbalDist').textContent = `HEDEF: ${Math.round(distT)} m`;
+      const gStat = document.getElementById('gimbalStatus');
+      if (!S.payloadDropped && ccipErr < 9) { gStat.textContent = '★ BIRAK (LOCK)'; gStat.style.color = '#f59e0b'; }
+      else if (distT < 160) { gStat.textContent = 'HEDEF KİLİTLİ'; gStat.style.color = '#34d399'; }
+      else { gStat.textContent = 'TARAMA 65°'; gStat.style.color = '#22d3ee'; }
+    }
   }
+
+  // Ana sahne render
+  const W = innerWidth, H = innerHeight;
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W, H);
   renderer.render(scene, camera);
+
+  // Canlı EO Gimbal Görev Kamerası (PiP Scissor Render!)
+  if (appMode !== 'hangar' && gimbalOn && !gimbalBoxEl.classList.contains('hidden')) {
+    const rect = gimbalBoxEl.getBoundingClientRect();
+    if (rect.width > 10 && rect.height > 10) {
+      const gPos = rig.gimbalLocalPos.clone().applyMatrix4(rig.root.matrixWorld);
+      const fwdFlat = new THREE.Vector3(1, 0, 0).applyQuaternion(rig.root.quaternion);
+      fwdFlat.y = 0; if (fwdFlat.lengthSq() < 1e-4) fwdFlat.set(1, 0, 0); else fwdFlat.normalize();
+      const distT = Math.hypot(world.targetPos.x - gPos.x, world.targetPos.z - gPos.z);
+      // Hedefe 170m içindeyse EO gimbal otomatik hedefi takip eder (Target Tracking), uzaktaysa 65° aşağı-ileri bakar!
+      const lookTarget = (distT < 170 && !sim.S.payloadDropped)
+        ? world.targetPos.clone()
+        : gPos.clone().addScaledVector(fwdFlat, Math.max(12, sim.S.info.alt * 0.55)).setY(world.terrainHeight(gPos.x, gPos.z));
+      gimbalCam.position.copy(gPos);
+      gimbalCam.aspect = rect.width / rect.height;
+      gimbalCam.updateProjectionMatrix();
+      gimbalCam.lookAt(lookTarget);
+
+      const left = Math.round(rect.left), bottom = Math.round(H - rect.bottom);
+      const rw = Math.round(rect.width), rh = Math.round(rect.height);
+      renderer.setScissorTest(true);
+      renderer.setViewport(left, bottom, rw, rh);
+      renderer.setScissor(left, bottom, rw, rh);
+      renderer.render(scene, gimbalCam);
+      renderer.setScissorTest(false);
+    }
+  }
+
   drawHUD();
 });
 
+rebuildFleetUI();
 selectAircraft(0);
-window.__fleet = { AIRCRAFT_CATALOG, fleetModels, selectAircraft, setMode };
+updateTopSafe();
+window.__fleet = { catalogSpecs, fleetModels, selectAircraft, setMode, setFlightMode, getSim: () => sim, getModel: () => model };
 </script>
 </body>
 </html>

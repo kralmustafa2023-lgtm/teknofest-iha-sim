@@ -1,10 +1,11 @@
-// 10-Uçaklı TEKNOFEST Parametrik 3B Uçak Üreteci
-// Tüm kanat, kuyruk, gövde/boru ve motor tiplerini physics.js geometrisiyle birebir hizalı üretir.
+// 11-Uçaklı TEKNOFEST Parametrik 3B Uçak Üreteci v2.0 PRO
+// Yüksek detay dış kaplama, Türk bayrağı/filo kodu, pitot/anten/servo horn, hareketli flaplar,
+// QuadPlane 4 dikey VTOL rotor, gece iniş farı/strobe LED'ler ve X-Ray iç iskelet (spar/rib/Pixhawk/LiPo).
 
 import * as THREE from 'three';
 import { wingStation } from './physics.js';
 
-function nacaProfile(m, p, t, n = 20) {
+export function nacaProfile(m, p, t, n = 20) {
   const up = [], lo = [];
   for (let i = 0; i <= n; i++) {
     const x = 0.5 * (1 - Math.cos((i / n) * Math.PI));
@@ -72,6 +73,7 @@ function loftRibbon(sections, mat, { capStart = true, capEnd = true } = {}) {
   return mesh;
 }
 
+/* ---------------- PROSEDÜREL HAVACILIK DOKULARI ---------------- */
 let cachedCarbonTex = null;
 function getCarbonTexture() {
   if (cachedCarbonTex) return cachedCarbonTex;
@@ -93,6 +95,86 @@ function getCarbonTexture() {
   return tex;
 }
 
+let cachedPanelTex = null;
+function getPanelTexture() {
+  if (cachedPanelTex) return cachedPanelTex;
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, 256, 256);
+  // İnce kompozit mikro doku
+  for (let i = 0; i < 2400; i++) {
+    const v = 240 + Math.floor(Math.random() * 14);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+  }
+  // Panel birleşim çizgileri & bakım kapağı
+  ctx.strokeStyle = 'rgba(15,23,42,0.16)';
+  ctx.lineWidth = 1.2;
+  for (let x = 32; x < 256; x += 64) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+  }
+  for (let y = 64; y < 256; y += 64) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+  }
+  // Mikro perçin noktaları
+  ctx.fillStyle = 'rgba(15,23,42,0.22)';
+  for (let x = 36; x < 256; x += 64) {
+    for (let y = 8; y < 256; y += 16) {
+      ctx.fillRect(x, y, 1.5, 1.5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedPanelTex = tex;
+  return tex;
+}
+
+function makeWingBadgeTex(code = 'TF-01', accentHex = 0xea580c) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 256, 128);
+  // Sol taraf: Türk Bayrağı / Ay-Yıldız amblemi
+  ctx.fillStyle = '#dc2626';
+  ctx.fillRect(10, 24, 96, 64);
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(10, 24, 96, 64);
+  // Hilal
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(48, 56, 17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath(); ctx.arc(53, 56, 13.5, 0, Math.PI * 2); ctx.fill();
+  // Yıldız
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 8.5 : 3.5;
+    const a = (i * Math.PI) / 5 - Math.PI / 2;
+    const sx = 74 + Math.cos(a) * r, sy = 56 + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+  }
+  ctx.closePath(); ctx.fill();
+
+  // Sağ taraf: TEKNOFEST filo kodu
+  const acStr = '#' + accentHex.toString(16).padStart(6, '0');
+  ctx.fillStyle = 'rgba(15,23,42,0.88)';
+  ctx.fillRect(114, 24, 132, 64);
+  ctx.fillStyle = acStr;
+  ctx.fillRect(114, 24, 132, 8);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = 'bold 34px ui-monospace, Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(code, 180, 66);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.fillText('TEKNOFEST İHA', 180, 82);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildAircraftMesh(model) {
   const spec = model.spec;
   const { cgS, cgY } = model.mp;
@@ -105,40 +187,52 @@ export function buildAircraftMesh(model) {
   root.add(airframe);
 
   const col = spec.colors;
+  const panelTex = getPanelTexture();
   const mats = {
-    body:    new THREE.MeshStandardMaterial({ color: col.body, roughness: 0.28, metalness: 0.14 }),
-    wing:    new THREE.MeshStandardMaterial({ color: col.wing, roughness: 0.33, metalness: 0.12 }),
-    carbon:  new THREE.MeshStandardMaterial({ map: getCarbonTexture(), color: 0x323942, roughness: 0.36, metalness: 0.40 }),
-    accent:  new THREE.MeshStandardMaterial({ color: col.accent, roughness: 0.30, metalness: 0.22 }),
-    ctrl:    new THREE.MeshStandardMaterial({ color: col.ctrl, roughness: 0.34, metalness: 0.24 }),
-    canopy:  new THREE.MeshStandardMaterial({ color: 0x0a1522, roughness: 0.06, metalness: 0.88 }),
-    metal:   new THREE.MeshStandardMaterial({ color: 0xbac4ce, roughness: 0.22, metalness: 0.90 }),
-    tire:    new THREE.MeshStandardMaterial({ color: 0x16181a, roughness: 0.85 }),
-    prop:    new THREE.MeshStandardMaterial({ color: 0x161a1f, roughness: 0.26, metalness: 0.45, side: THREE.DoubleSide }),
-    navRed:  new THREE.MeshStandardMaterial({ color: 0xff2233, emissive: 0xff1122, emissiveIntensity: 2.2 }),
-    navGreen:new THREE.MeshStandardMaterial({ color: 0x10ff66, emissive: 0x10ee55, emissiveIntensity: 2.2 }),
-    beacon:  new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x06b6d4, emissiveIntensity: 1.4 }),
-    payload: new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.32, metalness: 0.15 }),
-    propBlur:new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }),
+    body:     new THREE.MeshStandardMaterial({ map: panelTex, color: col.body, roughness: 0.28, metalness: 0.14 }),
+    wing:     new THREE.MeshStandardMaterial({ map: panelTex, color: col.wing, roughness: 0.32, metalness: 0.12 }),
+    carbon:   new THREE.MeshStandardMaterial({ map: getCarbonTexture(), color: 0x323942, roughness: 0.36, metalness: 0.42 }),
+    accent:   new THREE.MeshStandardMaterial({ color: col.accent, roughness: 0.30, metalness: 0.24 }),
+    ctrl:     new THREE.MeshStandardMaterial({ color: col.ctrl, roughness: 0.34, metalness: 0.24 }),
+    flap:     new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.34, metalness: 0.22 }),
+    canopy:   new THREE.MeshStandardMaterial({ color: 0x0a1522, roughness: 0.06, metalness: 0.88 }),
+    metal:    new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.20, metalness: 0.92 }),
+    copper:   new THREE.MeshStandardMaterial({ color: 0xc26a2b, roughness: 0.28, metalness: 0.82 }),
+    tire:     new THREE.MeshStandardMaterial({ color: 0x16181a, roughness: 0.85 }),
+    prop:     new THREE.MeshStandardMaterial({ color: 0x161a1f, roughness: 0.26, metalness: 0.45, side: THREE.DoubleSide }),
+    navRed:   new THREE.MeshStandardMaterial({ color: 0xff2233, emissive: 0xff1122, emissiveIntensity: 2.6 }),
+    navGreen: new THREE.MeshStandardMaterial({ color: 0x10ff66, emissive: 0x10ee55, emissiveIntensity: 2.6 }),
+    strobe:   new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xe0f2fe, emissiveIntensity: 0.2 }),
+    beacon:   new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.4 }),
+    headlamp: new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 2.5 }),
+    payload:  new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.32, metalness: 0.15 }),
+    propBlur: new THREE.MeshBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }),
+    vtolBlur: new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }),
+    // X-Ray iç yapı materyalleri
+    ribWood:  new THREE.MeshStandardMaterial({ color: 0xd9a962, roughness: 0.72, metalness: 0.05 }),
+    sparGlow: new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.5 }),
+    lipoPack: new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0x854d0e, emissiveIntensity: 0.35, roughness: 0.35 }),
+    pixhawk:  new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.45, roughness: 0.35 }),
+    servoBox: new THREE.MeshStandardMaterial({ color: 0x2563eb, emissive: 0x1d4ed8, emissiveIntensity: 0.35, roughness: 0.4 }),
   };
 
   const ctrlHooks = []; // { hinge, fn(ctrl) }
 
-  /* ================= 1) GÖVDE & KARBON KUYRUK BORULARI ================= */
+  /* ================= 1) GÖVDE, DETAYLAR & KARBON KUYRUK BORULARI ================= */
   {
     const L = spec.fus.len;
     const hw = spec.fus.w * 0.52, hh = spec.fus.h * 0.52;
     const isFrontProp = spec.propLayout === 'front';
     const isPusher = spec.propLayout === 'pusher';
     const N = 32, M = 24;
-    const pos = [], idx = [];
+    const pos = [], uvs = [], idx = [];
 
     const podSec = (u) => {
       let hyTop, hyBot, hz, yC = 0;
       if (u < 0.25) {
         const s = u / 0.25;
         const e = Math.pow(Math.sin(s * Math.PI * 0.5), 0.72);
-        const noseR = isFrontProp ? 0.022 : 0.008;
+        const noseR = isFrontProp ? 0.022 : 0.009;
         hyTop = noseR + (hh - noseR) * e;
         hyBot = noseR + (hh * 0.82 - noseR) * e;
         hz = noseR + (hw - noseR) * e;
@@ -164,6 +258,7 @@ export function buildAircraftMesh(model) {
         const ca = Math.cos(a), sa = Math.sin(a);
         const yL = sa >= 0 ? Math.pow(sa, 0.90) * cs.hyTop : -Math.pow(-sa, 0.82) * cs.hyBot;
         pos.push(x, cs.yC + yL - cgY, ca * cs.hz);
+        uvs.push(u * 2, j / M);
       }
     }
     for (let i = 0; i < N; i++) {
@@ -174,44 +269,68 @@ export function buildAircraftMesh(model) {
     }
     const fGeo = new THREE.BufferGeometry();
     fGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    fGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     fGeo.setIndex(idx); fGeo.computeVertexNormals();
     const fusMesh = new THREE.Mesh(fGeo, mats.body);
     fusMesh.castShadow = fusMesh.receiveShadow = true;
     airframe.add(fusMesh);
 
-    // Kanopi
+    // Kanopi + kanopi çerçevesi
     const canS = spec.tailType === 'canard' ? 0.34 : Math.min(L * 0.38, 0.28);
-    const canGeo = new THREE.SphereGeometry(hw * 0.78, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    const canGeo = new THREE.SphereGeometry(hw * 0.78, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);
     canGeo.scale(2.5, 0.62, 0.90);
     const canopy = new THREE.Mesh(canGeo, mats.canopy);
     canopy.position.copy(toB(canS, hh * 0.72, 0));
     airframe.add(canopy);
 
-    // Yan yarış şeridi
+    // Yan yarış şeridi + motor soğutma hava girişi (NACA duct)
     for (const side of [1, -1]) {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(L * 0.50, 0.006, 0.008), mats.accent);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(L * 0.52, 0.006, 0.008), mats.accent);
       stripe.position.copy(toB(L * 0.42, 0.004, side * (hw + 0.001)));
-      airframe.add(stripe);
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.014, 0.006), mats.carbon);
+      vent.position.copy(toB(L * 0.24, -0.012, side * (hw * 0.94)));
+      airframe.add(stripe, vent);
     }
 
-    // Kamera merceği (itici veya çift motorluda burunda, önden motorluda gövde altında!)
+    // Gimbal EO Kamera Podu (stabilize görev kamerası!)
     const camPos = (isPusher || spec.propLayout === 'twin')
-      ? toB(0.06, -0.028, 0)
-      : toB(0.20, -(hh * 0.85), 0);
-    const cam = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 12), mats.canopy);
+      ? toB(0.08, -(hh * 0.72), 0)
+      : toB(0.22, -(hh * 0.90), 0);
+    const gimbalBase = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.014, 14), mats.carbon);
+    gimbalBase.position.copy(camPos).add(new THREE.Vector3(0, 0.014, 0));
+    const cam = new THREE.Mesh(new THREE.SphereGeometry(0.020, 16, 12), mats.canopy);
     cam.position.copy(camPos);
-    const camRing = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.002, 8, 16), mats.accent);
-    camRing.rotation.y = (isPusher || spec.propLayout === 'twin') ? Math.PI / 2 : 0;
-    camRing.rotation.x = (isPusher || spec.propLayout === 'twin') ? 0 : Math.PI / 2;
-    camRing.position.copy(camPos).add(new THREE.Vector3((isPusher || spec.propLayout === 'twin') ? 0.015 : 0, (isPusher || spec.propLayout === 'twin') ? 0 : -0.005, 0));
-    airframe.add(cam, camRing);
+    const camRing = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0022, 8, 16), mats.accent);
+    camRing.rotation.y = Math.PI / 2;
+    camRing.position.copy(camPos).add(new THREE.Vector3(0.016, -0.004, 0));
+    airframe.add(gimbalBase, cam, camRing);
 
-    // GPS kubbesi
-    const gps = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.019, 0.006, 16), mats.carbon);
-    gps.position.copy(toB(L * 0.58, hh * 0.96, 0));
-    airframe.add(gps);
+    // İniş farı (Landing LED + Gece SpotLight!)
+    const lampPos = toB(0.11, -(hh * 0.62), 0);
+    const lampLens = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), mats.headlamp);
+    lampLens.position.copy(lampPos);
+    airframe.add(lampLens);
 
-    // Kuyruk boruları (single veya twin)
+    // Gövde altı kırmızı anti-collision beacon
+    const beaconMesh = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), mats.beacon);
+    beaconMesh.position.copy(toB(L * 0.62, -(hh * 0.85), 0));
+    airframe.add(beaconMesh);
+
+    // GPS kubbesi + Çift 2.4 GHz V-Anten
+    const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.022, 8), mats.carbon);
+    gpsMast.position.copy(toB(L * 0.56, hh * 0.96 + 0.010, 0));
+    const gps = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.006, 16), mats.carbon);
+    gps.position.copy(toB(L * 0.56, hh * 0.96 + 0.022, 0));
+    airframe.add(gpsMast, gps);
+
+    for (const side of [1, -1]) {
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0018, 0.068, 6), mats.carbon);
+      ant.position.copy(toB(L * 0.66, hh * 0.85 + 0.024, side * 0.018));
+      ant.rotation.x = side * 0.42;
+      airframe.add(ant);
+    }
+
+    // Kuyruk boruları (single veya twin — VTOL bom uzantısı dahil!)
     if (spec.boomType === 'single') {
       const p0 = toB(L * 0.86, spec.fus.yTail * 0.9, 0);
       const p1 = toB(spec.fus.boomEnd, spec.fus.yTail, 0);
@@ -229,10 +348,12 @@ export function buildAircraftMesh(model) {
         ? (spec.tail.rootY + spec.tail.halfSpan * Math.sin(spec.tail.dihedral))
         : spec.fus.yTail;
       for (const side of [1, -1]) {
-        const p0 = toB(wPt.sLE + wPt.chord * 0.35, wPt.y, side * bz);
+        const startS = spec.vtol ? spec.vtol.frontS : (wPt.sLE + wPt.chord * 0.35);
+        const startY = spec.vtol ? wPt.y + 0.005 : wPt.y;
+        const p0 = toB(startS, startY, side * bz);
         const p1 = toB(spec.fus.boomEnd, tailY, side * bz);
         const dv = p1.clone().sub(p0);
-        const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, dv.length(), 12), mats.carbon);
+        const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.008, dv.length(), 12), mats.carbon);
         boom.position.copy(p0).add(p1).multiplyScalar(0.5);
         boom.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dv.clone().normalize());
         boom.castShadow = true;
@@ -241,8 +362,8 @@ export function buildAircraftMesh(model) {
     }
   }
 
-  /* ================= 2) KONTROL YÜZEYİ YARDIMCISI ================= */
-  function addControlSurface({ pA, pB, chordA, chordB, thick, mat, normalRef, fn }) {
+  /* ================= 2) KONTROL YÜZEYİ + SERVO HORN YARDIMCISI ================= */
+  function addControlSurface({ pA, pB, chordA, chordB, thick, mat, normalRef, fn, addHorn = false }) {
     const pivot = new THREE.Group();
     pivot.position.copy(pA).add(pB).multiplyScalar(0.5);
     const zAxis = pB.clone().sub(pA).normalize();
@@ -258,16 +379,30 @@ export function buildAircraftMesh(model) {
     geo.translate(0, 0, -spanLen * 0.5);
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true;
     const hinge = new THREE.Group(); hinge.add(mesh);
+
+    // Mikro servo kontrol boynuzu (horn) + pushrod çubuğu!
+    if (addHorn) {
+      const horn = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.016, 0.0025), mats.carbon);
+      horn.position.set(-0.008, -0.009, 0);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.001, 0.001, 0.045, 6), mats.metal);
+      rod.rotation.z = Math.PI / 2;
+      rod.position.set(0.014, -0.014, 0);
+      hinge.add(horn, rod);
+    }
+
     pivot.add(hinge); airframe.add(pivot);
     ctrlHooks.push({ hinge, fn });
     return hinge;
   }
 
-  /* ================= 3) ANA KANAT + WİNGLET / UÇ DİKEY KUYRUK ================= */
+  /* ================= 3) ANA KANAT + FLAPLAR + AİLERON + LİVERY + PİTOT ================= */
   const foil = spec.wing.foil || [0.022, 0.40, 0.11];
   const wingProf = nacaProfile(foil[0], foil[1], foil[2], 20);
   const symProf  = nacaProfile(0, 0, 0.09, 16);
   const isBWB = spec.tailType === 'tailless';
+  const hasFlaps = spec.hasFlaps !== false && !isBWB;
+  const badgeTex = makeWingBadgeTex(spec.code || 'TF-01', col.accent);
+  const badgeMat = new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 });
 
   for (const side of [1, -1]) {
     const wSecs = [];
@@ -289,10 +424,32 @@ export function buildAircraftMesh(model) {
     airframe.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(lePts), 24, 0.0036, 6, false), mats.carbon));
 
     // Kanat üstü yüksek görünürlük bandı
-    const pb1 = wingStation(0.55, spec), pb2 = wingStation(0.69, spec);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.003, Math.abs(pb2.z - pb1.z)), mats.accent);
-    band.position.copy(toB((pb1.sLE + pb2.sLE) * 0.5 + pb1.chord * 0.35, (pb1.y + pb2.y) * 0.5 + 0.012, side * (pb1.z + pb2.z) * 0.5));
+    const pb1 = wingStation(0.56, spec), pb2 = wingStation(0.70, spec);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.003, Math.abs(pb2.z - pb1.z)), mats.accent);
+    band.position.copy(toB((pb1.sLE + pb2.sLE) * 0.5 + pb1.chord * 0.35, (pb1.y + pb2.y) * 0.5 + foil[2] * pb1.chord * 0.72, side * (pb1.z + pb2.z) * 0.5));
     airframe.add(band);
+
+    // Kanat üstü Türk Bayrağı & TEKNOFEST Filo Kodu plakası (her iki kanatta düz okunur!)
+    const pDec = wingStation(0.36, spec);
+    const decW = Math.min(0.22, spec.wing.halfSpan * 0.24);
+    const decH = Math.min(0.11, pDec.chord * 0.48);
+    const decal = new THREE.Mesh(new THREE.PlaneGeometry(decW, decH), badgeMat);
+    decal.rotation.x = -Math.PI / 2;
+    decal.rotation.z = Math.PI / 2;
+    decal.position.copy(toB(pDec.sLE + pDec.chord * 0.42, pDec.y + foil[2] * pDec.chord * 0.74 + 0.003, side * pDec.z));
+    airframe.add(decal);
+
+    // Sağ kanatta metal Pitot-Statik hız sensörü tüpü!
+    if (side > 0) {
+      const pPit = wingStation(0.32, spec);
+      const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0024, 0.072, 8), mats.metal);
+      pitot.rotation.z = Math.PI / 2;
+      pitot.position.copy(toB(pPit.sLE - 0.032, pPit.y - 0.004, pPit.z));
+      const pTip = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.010, 8), mats.accent);
+      pTip.rotation.z = Math.PI / 2;
+      pTip.position.copy(toB(pPit.sLE - 0.066, pPit.y - 0.004, pPit.z));
+      airframe.add(pitot, pTip);
+    }
 
     // Yüksek STOL kanat destek payandası
     if (spec.wingType === 'high-wing') {
@@ -306,7 +463,21 @@ export function buildAircraftMesh(model) {
       airframe.add(strut);
     }
 
-    // Hareketli kanatçık (veya uçan kanat için elevon!)
+    // 3A) Hareketli İç Kanat Flapları (0° / 15° / 35°!)
+    if (hasFlaps) {
+      const fp1 = wingStation(0.14, spec), fp2 = wingStation(0.42, spec);
+      const fv1 = toB(fp1.sLE + fp1.chord * 0.75, fp1.y, side * fp1.z);
+      const fv2 = toB(fp2.sLE + fp2.chord * 0.75, fp2.y, side * fp2.z);
+      addControlSurface({
+        pA: side > 0 ? fv1 : fv2, pB: side > 0 ? fv2 : fv1,
+        chordA: fp1.chord * 0.24, chordB: fp2.chord * 0.24, thick: 0.007, mat: mats.flap,
+        normalRef: new THREE.Vector3(0, 1, -side * 0.05).normalize(),
+        addHorn: true,
+        fn: (c) => (c.flap || 0) * 0.62,
+      });
+    }
+
+    // 3B) Hareketli Dış Kanatçık (Aileron veya Uçan Kanat Elevon!)
     const t0 = isBWB ? 0.36 : 0.45, t1 = 0.94;
     const p1 = wingStation(t0, spec), p2 = wingStation(t1, spec);
     const v1 = toB(p1.sLE + p1.chord * 0.74, p1.y, side * p1.z);
@@ -315,14 +486,16 @@ export function buildAircraftMesh(model) {
       pA: side > 0 ? v1 : v2, pB: side > 0 ? v2 : v1,
       chordA: p1.chord * 0.24, chordB: p2.chord * 0.24, thick: 0.007, mat: mats.ctrl,
       normalRef: new THREE.Vector3(0, 1, -side * 0.06).normalize(),
+      addHorn: true,
       fn: isBWB
         ? (c) => (-c.pitch - side * c.roll * 0.9) * 0.42
         : (c) => (-side * c.roll) * 0.42,
     });
 
-    // Winglet / Uç Dikey Kuyruk
+    // 3C) Winglet + Navigasyon & Çakar Strobe LED'leri
     const tip = wingStation(1.0, spec);
     const wl = spec.winglet;
+    let ledPos, strobePos;
     if (spec.wingletType === 'c-winglet' && wl.h > 0) {
       const cPts = [
         new THREE.Vector3(tip.sLE, tip.y, side * tip.z),
@@ -338,10 +511,9 @@ export function buildAircraftMesh(model) {
         wlSecs.push({ le: toB(pt.x, pt.y, pt.z), chord: tip.chord * (1 - 0.44 * u), normal: new THREE.Vector3(0, ny / nl, nz / nl), prof: symProf, twist: 0 });
       }
       airframe.add(loftRibbon(wlSecs, mats.carbon, { capStart: false, capEnd: true }));
-      const lp = wCurve.getPoint(0.45);
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), side < 0 ? mats.navRed : mats.navGreen);
-      led.position.copy(toB(lp.x + 0.015, lp.y, lp.z + side * 0.005));
-      airframe.add(led);
+      const lp = wCurve.getPoint(0.45), sp = wCurve.getPoint(0.75);
+      ledPos = toB(lp.x + 0.015, lp.y, lp.z + side * 0.005);
+      strobePos = toB(sp.x + 0.02, sp.y, sp.z + side * 0.006);
     } else if ((spec.wingletType === 'tip-fin' || spec.wingletType === 'swept-tip') && wl.h > 0) {
       const secs = [];
       for (let i = 0; i <= 5; i++) {
@@ -361,14 +533,17 @@ export function buildAircraftMesh(model) {
           fn: (c) => c.yaw * 0.40,
         });
       }
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), side < 0 ? mats.navRed : mats.navGreen);
-      led.position.copy(toB(tip.sLE + 0.02, tip.y + wl.h * 0.4, side * (tip.z + 0.009)));
-      airframe.add(led);
+      ledPos = toB(tip.sLE + 0.02, tip.y + wl.h * 0.4, side * (tip.z + 0.009));
+      strobePos = toB(tip.sLE + 0.05, tip.y + wl.h * 0.85, side * (tip.z + 0.010));
     } else {
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), side < 0 ? mats.navRed : mats.navGreen);
-      led.position.copy(toB(tip.sLE + 0.03, tip.y, side * (tip.z + 0.006)));
-      airframe.add(led);
+      ledPos = toB(tip.sLE + 0.03, tip.y, side * (tip.z + 0.006));
+      strobePos = toB(tip.sLE + tip.chord * 0.55, tip.y, side * (tip.z + 0.008));
     }
+    const led = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 10, 8), side < 0 ? mats.navRed : mats.navGreen);
+    led.position.copy(ledPos);
+    const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.0065, 8, 6), mats.strobe);
+    strobe.position.copy(strobePos);
+    airframe.add(led, strobe);
   }
 
   /* ================= 4) KUYRUK / KANARD TAKIMI ================= */
@@ -396,6 +571,7 @@ export function buildAircraftMesh(model) {
         addControlSurface({
           pA: side > 0 ? v1 : v2, pB: side > 0 ? v2 : v1,
           chordA: tl.rootC * 0.28, chordB: tl.tipC * 0.28, thick: 0.007, mat: mats.accent, normalRef: normal,
+          addHorn: true,
           fn: (c) => (-c.pitch + side * sgn * c.yaw) * 0.42,
         });
       }
@@ -416,11 +592,10 @@ export function buildAircraftMesh(model) {
           pA: side > 0 ? v1 : v2, pB: side > 0 ? v2 : v1,
           chordA: tl.rootC * 0.28, chordB: tl.tipC * 0.28, thick: 0.006, mat: mats.accent,
           normalRef: new THREE.Vector3(0, 1, 0),
-          fn: (c) => c.pitch * 0.42, // Kanard burnu kaldırırken firar kenarı AŞAĞI iner (+pitch)
+          fn: (c) => c.pitch * 0.42,
         });
       }
     } else {
-      // Yatay kuyruk
       for (const side of [1, -1]) {
         const secs = [];
         for (let i = 0; i <= 5; i++) {
@@ -437,10 +612,10 @@ export function buildAircraftMesh(model) {
           pA: side > 0 ? v1 : v2, pB: side > 0 ? v2 : v1,
           chordA: tl.rootC * 0.28, chordB: tl.tipC * 0.28, thick: 0.007, mat: mats.accent,
           normalRef: new THREE.Vector3(0, 1, 0),
+          addHorn: side > 0,
           fn: (c) => -c.pitch * 0.42,
         });
       }
-      // Dikey stabilizatör(ler)
       const twinFin = (tt === 'htail' || tt === 'utail');
       const fzList = twinFin ? [tl.halfSpan, -tl.halfSpan] : [0];
       for (const fz of fzList) {
@@ -465,16 +640,22 @@ export function buildAircraftMesh(model) {
     }
   }
 
-  /* ================= 5) PERVANE & MOTORLAR (ÖN / İTİCİ / ÇİFT MOTOR) ================= */
+  /* ================= 5) PERVANE, BAKIR SARGILI FIRÇASIZ MOTOR & VTOL 4 ROTOR ================= */
   const propGroups = [];
+  const vtolRotors = [];
+
   function buildPropAt(posVec, dirSign, spinSign) {
-    // dirSign: +1 öne bakan çekici, -1 arkaya bakan itici
     const pg = new THREE.Group();
     pg.position.copy(posVec);
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.024, 0.026, 20), mats.carbon);
-    collar.rotation.z = Math.PI / 2;
-    collar.position.copy(posVec).add(new THREE.Vector3(-dirSign * 0.018, 0, 0));
-    airframe.add(collar);
+
+    // Fırçasız motor çanı + bakır sargı detayı!
+    const stator = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 16), mats.copper);
+    stator.rotation.z = Math.PI / 2;
+    stator.position.copy(posVec).add(new THREE.Vector3(-dirSign * 0.024, 0, 0));
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.018, 20), mats.carbon);
+    bell.rotation.z = Math.PI / 2;
+    bell.position.copy(posVec).add(new THREE.Vector3(-dirSign * 0.014, 0, 0));
+    airframe.add(stator, bell);
 
     const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.052, 20), mats.metal);
     spinner.rotation.z = -dirSign * Math.PI / 2;
@@ -528,7 +709,48 @@ export function buildAircraftMesh(model) {
     }
   }
 
-  /* ================= 6) İNİŞ TAKIMI & FAYDALI YÜK ================= */
+  // VTOL QuadPlane 4 Dikey Kaldırma Rotoru!
+  if (spec.vtol) {
+    const vt = spec.vtol;
+    const coords = [
+      [vt.frontS,  vt.boomZ,  1],
+      [vt.frontS, -vt.boomZ, -1],
+      [vt.rearS,   vt.boomZ, -1],
+      [vt.rearS,  -vt.boomZ,  1],
+    ];
+    for (const [rs, rz, spin] of coords) {
+      const mp = toB(rs, vt.rotorY, rz);
+      // Dikey motor kaidesi + bakır sargılı çan
+      const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.026, 14), mats.carbon);
+      mount.position.copy(mp).add(new THREE.Vector3(0, -0.020, 0));
+      const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 12), mats.copper);
+      coil.position.copy(mp).add(new THREE.Vector3(0, -0.012, 0));
+      const mRing = new THREE.Mesh(new THREE.TorusGeometry(0.016, 0.0022, 6, 14), mats.accent);
+      mRing.rotation.x = Math.PI / 2; mRing.position.copy(mp).add(new THREE.Vector3(0, -0.008, 0));
+      airframe.add(mount, coil, mRing);
+
+      // Dönen 2-pal dikey rotor
+      const rg = new THREE.Group();
+      rg.position.copy(mp);
+      const hub = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.018, 12), mats.metal);
+      hub.position.y = 0.008; rg.add(hub);
+      const rV = vt.rotorD * 0.5;
+      for (const ang of [0, Math.PI]) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(rV * 0.94, 0.0028, 0.018), mats.prop);
+        blade.position.set(Math.cos(ang) * rV * 0.48, 0.003, Math.sin(ang) * rV * 0.48);
+        blade.rotation.y = -ang;
+        blade.rotation.x = 0.16 * spin;
+        rg.add(blade);
+      }
+      const vBlur = new THREE.Mesh(new THREE.CircleGeometry(rV * 0.98, 24), mats.vtolBlur);
+      vBlur.rotation.x = -Math.PI / 2; vBlur.position.y = 0.004;
+      rg.add(vBlur);
+      airframe.add(rg);
+      vtolRotors.push({ rg, spin });
+    }
+  }
+
+  /* ================= 6) İNİŞ TAKIMI, FAYDALI YÜK & GECE FAR IŞIĞI ================= */
   const gg = spec.gear;
   const wheelR = 0.026;
   function makeWheel(r = wheelR) {
@@ -576,7 +798,102 @@ export function buildAircraftMesh(model) {
   payloadMesh.add(podBody, podBand);
   airframe.add(payloadMesh);
 
-  /* ================= 7) CANLI AERODİNAMİK VEKTÖRLER & CG/NP ================= */
+  // Gece uçuşu iniş farı SpotLight (sadece gece modunda aktif)
+  const landingLight = new THREE.SpotLight(0xfffbeb, 0, 120, Math.PI * 0.24, 0.55, 1.2);
+  landingLight.position.copy(toB(0.10, -spec.fus.h * 0.35, 0));
+  const lightTgt = new THREE.Object3D();
+  lightTgt.position.copy(toB(-18, -5.5, 0));
+  root.add(landingLight, lightTgt);
+  landingLight.target = lightTgt;
+
+  /* ================= 7) X-RAY İÇ İSKELET (KARBON SPAR, RİBLER, LİPO, PİXHAWK, SERVO) ================= */
+  const xrayGroup = new THREE.Group();
+  xrayGroup.name = 'XRayInternals';
+  xrayGroup.visible = false;
+  root.add(xrayGroup);
+
+  {
+    // 7A) Ana Karbon Kanat Spar Borusu (her iki kanatta kök -> %92 açıklık) + Çapraz Burulma Sparı
+    for (const side of [1, -1]) {
+      const sparPts = [];
+      for (let i = 0; i <= 12; i++) {
+        const t = (i / 12) * 0.94;
+        const st = wingStation(t, spec);
+        sparPts.push(toB(st.sLE + st.chord * 0.28, st.y, side * st.z));
+      }
+      const sparCurve = new THREE.CatmullRomCurve3(sparPts);
+      xrayGroup.add(new THREE.Mesh(new THREE.TubeGeometry(sparCurve, 22, 0.0055, 8, false), mats.sparGlow));
+
+      // Arka yardımcı spar
+      const aftPts = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = (i / 8) * 0.88;
+        const st = wingStation(t, spec);
+        aftPts.push(toB(st.sLE + st.chord * 0.64, st.y, side * st.z));
+      }
+      xrayGroup.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(aftPts), 14, 0.0032, 6, false), mats.sparGlow));
+
+      // 7B) Lazer Kesim NACA Kanat Sinirleri (Ribs — her kanatta 8 adet!)
+      for (let r = 1; r <= 8; r++) {
+        const t = (r / 8.6);
+        const st = wingStation(t, spec);
+        const rShape = new THREE.Shape();
+        wingProf.forEach(([px, py], idx) => {
+          const rx = -(px - 0.25) * st.chord - 0.25 * st.chord;
+          const ry = py * st.chord;
+          if (idx === 0) rShape.moveTo(rx, ry); else rShape.lineTo(rx, ry);
+        });
+        const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: 0.0032, bevelEnabled: false });
+        rGeo.translate(0, 0, -0.0016);
+        const rib = new THREE.Mesh(rGeo, mats.ribWood);
+        rib.position.copy(toB(st.sLE, st.y, side * st.z));
+        rib.rotation.z = st.twist || 0;
+        xrayGroup.add(rib);
+      }
+
+      // 7C) Kanat İçi Dijital Servolar (Aileron + Flap)
+      const sAil = wingStation(0.58, spec);
+      const srv1 = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.022), mats.servoBox);
+      srv1.position.copy(toB(sAil.sLE + sAil.chord * 0.54, sAil.y, side * sAil.z));
+      xrayGroup.add(srv1);
+      if (hasFlaps) {
+        const sFlp = wingStation(0.26, spec);
+        const srv2 = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.012, 0.022), mats.servoBox);
+        srv2.position.copy(toB(sFlp.sLE + sFlp.chord * 0.54, sFlp.y, side * sFlp.z));
+        xrayGroup.add(srv2);
+      }
+    }
+
+    // 7D) Gövde İçi Karbon Omurga + Hareketli LiPo Batarya Bloğu (tam model.battS konumunda!)
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(spec.fus.len * 0.80, 0.006, spec.fus.w * 0.62), mats.ribWood);
+    spine.position.copy(toB(spec.fus.len * 0.48, -spec.fus.h * 0.22, 0));
+    xrayGroup.add(spine);
+
+    const battBox = new THREE.Group();
+    const battMesh = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.036, 0.044), mats.lipoPack);
+    const xt60 = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.014, 0.016), mats.accent);
+    xt60.position.set(-0.064, 0.005, 0);
+    battBox.add(battMesh, xt60);
+    battBox.position.copy(toB(model.battS, -0.006, 0));
+    xrayGroup.add(battBox);
+
+    // 7E) Pixhawk Uçuş Kontrolcüsü + ESC + Alıcı
+    const px = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.016, 0.044), mats.pixhawk);
+    px.position.copy(toB(spec.wing.rootS + 0.08, 0.018, 0));
+    const esc = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.012, 0.026), mats.accent);
+    esc.position.copy(toB(spec.propLayout === 'pusher' ? spec.fus.len * 0.72 : 0.13, -0.012, 0));
+    xrayGroup.add(px, esc);
+
+    // 7F) X-Ray CG (Cyan) ve NP (Kırmızı) 3B Referans Halkaları
+    const cgRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.003, 8, 24), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+    cgRing.rotation.x = Math.PI / 2;
+    const npRing = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.003, 8, 24), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+    npRing.rotation.x = Math.PI / 2;
+    npRing.position.set(cgS - model.stab.sNP, 0, 0);
+    xrayGroup.add(cgRing, npRing);
+  }
+
+  /* ================= 8) CANLI AERODİNAMİK VEKTÖRLER & CG/NP ================= */
   const aeroGroup = new THREE.Group();
   aeroGroup.visible = false;
   root.add(aeroGroup);
@@ -595,12 +912,35 @@ export function buildAircraftMesh(model) {
     liftArrows.push({ st, arrow });
   }
 
-  function updateVisuals(simState, dt) {
+  let strobeClock = 0;
+  function updateVisuals(simState, dt, isNight = false) {
     const info = simState.info;
-    const ctrl = info.ctrl || { pitch: 0, roll: 0, yaw: 0, thr: 0 };
-    const rpm = 24 + ctrl.thr * 270 + Math.min(info.V || 0, 28) * 3;
+    const ctrl = info.ctrl || { pitch: 0, roll: 0, yaw: 0, thr: 0, flap: 0 };
+    const fwdActive = simState.vtolBlend > 0.7 ? 0 : ctrl.thr;
+    const rpm = (simState.vtolBlend > 0.7 ? 4 : 24) + fwdActive * 270 + Math.min(info.V || 0, 28) * 3;
     for (const p of propGroups) p.pg.rotation.x += dt * rpm * p.spinSign;
-    mats.propBlur.opacity = Math.min(0.25, Math.max(0, (ctrl.thr - 0.12) * 0.30));
+    mats.propBlur.opacity = Math.min(0.25, Math.max(0, (fwdActive - 0.12) * 0.30));
+
+    // VTOL 4 dikey rotor animasyonu (hover'da hızlı, sabit kanat seyirde rüzgâra park!)
+    if (vtolRotors.length) {
+      const vThr = simState.vtolThr || 0;
+      const vSpin = simState.vtolBlend > 0.04 ? (28 + vThr * 240) : 0;
+      for (const vr of vtolRotors) {
+        if (vSpin > 0) vr.rg.rotation.y += dt * vSpin * vr.spin;
+        else vr.rg.rotation.y += (0 - ((vr.rg.rotation.y % Math.PI + Math.PI) % Math.PI)) * Math.min(1, dt * 6);
+      }
+      mats.vtolBlur.opacity = simState.vtolBlend > 0.04 ? Math.min(0.32, 0.06 + vThr * 0.28) : 0;
+    }
+
+    // Çakarlı havacılık strobe (çift flaş / 1.4 sn) & gövde altı kırmızı beacon
+    strobeClock += dt;
+    const cyc = strobeClock % 1.4;
+    const flash = (cyc < 0.07) || (cyc > 0.15 && cyc < 0.22);
+    mats.strobe.emissiveIntensity = flash ? 6.5 : 0.15;
+    mats.beacon.emissiveIntensity = 0.4 + 3.2 * Math.max(0, Math.sin(strobeClock * 4.5));
+    mats.navRed.emissiveIntensity = isNight ? 4.5 : 2.2;
+    mats.navGreen.emissiveIntensity = isNight ? 4.5 : 2.2;
+    landingLight.intensity = isNight ? 18.0 : 0.0;
 
     for (const h of ctrlHooks) h.hinge.rotation.z = h.fn(ctrl);
     noseGearPivot.rotation.y = -ctrl.yaw * 0.44;
@@ -623,13 +963,28 @@ export function buildAircraftMesh(model) {
 
   function setWireframe(on) {
     airframe.traverse((o) => {
-      if (o.isMesh && o.material && o.material !== mats.propBlur && 'wireframe' in o.material) o.material.wireframe = on;
+      if (o.isMesh && o.material && o.material !== mats.propBlur && o.material !== mats.vtolBlur && 'wireframe' in o.material) {
+        o.material.wireframe = on;
+      }
     });
+  }
+
+  function setXRay(on) {
+    xrayGroup.visible = on;
+    for (const m of [mats.body, mats.wing]) {
+      m.transparent = on;
+      m.opacity = on ? 0.22 : 1.0;
+      m.depthWrite = !on;
+      m.needsUpdate = true;
+    }
   }
 
   const tip = wingStation(1.0, spec);
   const tipL = toB(tip.sLE + 0.05, tip.y + (spec.winglet?.h || 0) * 0.7, -(tip.z + 0.02));
   const tipR = toB(tip.sLE + 0.05, tip.y + (spec.winglet?.h || 0) * 0.7,  (tip.z + 0.02));
+  const gimbalLocalPos = (spec.propLayout === 'pusher' || spec.propLayout === 'twin')
+    ? toB(0.08, -(spec.fus.h * 0.45), 0)
+    : toB(0.22, -(spec.fus.h * 0.56), 0);
 
-  return { root, airframe, aeroGroup, tipL, tipR, updateVisuals, setWireframe };
+  return { root, airframe, aeroGroup, xrayGroup, tipL, tipR, gimbalLocalPos, updateVisuals, setWireframe, setXRay };
 }

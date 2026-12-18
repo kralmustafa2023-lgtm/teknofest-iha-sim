@@ -1,4 +1,4 @@
-// TEKNOFEST Sabit Kanat İHA — 10 Özgün, Mantıklı ve Üretilebilir Uçak Kataloğu
+// TEKNOFEST Sabit Kanat & VTOL İHA — 11 Özgün, Mantıklı ve Üretilebilir Uçak Kataloğu
 // Her tasarım gerçek havacılık/TEKNOFEST/AIAA DBF mühendisliğine dayanır; hepsi 6-DOF fizikle uçurulabilir.
 
 const DEG = Math.PI / 180;
@@ -7,16 +7,17 @@ export const AIRCRAFT_CATALOG = [
   /* 1) ŞAHİN-V "Kırlangıç" — Ana Dengeli Hızlı & Hafif Tasarım */
   {
     id: 'sahin-v',
+    code: 'TF-01',
     name: 'ŞAHİN-V "Kırlangıç"',
     tag: 'Orak Kanat · V-Kuyruk',
     role: 'Hızlı & Hafif Çok Amaçlı',
     summary: 'Harmanlanmış kök (LERX) + orak kanat + C-Winglet + 110° V-kuyruk ve 12 mm karbon boru.',
     whyGood: '3 yüzey yerine 2 V-kuyruk yüzeyi ve toplam 4 servo ile %30 kuyruk ağırlığı tasarrufu; yüksek hız ve düşük sürükleme.',
     buildNote: 'Sıcak tel XPS/EPP kanat (3 düz-konik panel) + 8 mm karbon spar + hazır 12 mm karbon kuyruk borusu. Atölyede 1 haftada üretilebilir.',
-    servos: 4, difficulty: 'Orta',
+    servos: 4, difficulty: 'Orta', hasFlaps: true, battCells: 4, battMah: 2800,
     colors: { body: 0xf4f6f8, wing: 0xedf1f5, accent: 0xea580c, ctrl: 0x0284c7 },
-    propLayout: 'front', // burundan çekici
-    boomType: 'single',  // damla gövde + tek 12 mm karbon boru
+    propLayout: 'front',
+    boomType: 'single',
     wingType: 'blended',
     tailType: 'vtail',
     wingletType: 'c-winglet',
@@ -52,13 +53,14 @@ export const AIRCRAFT_CATALOG = [
   /* 2) KARAYEL-T — Polihedral Uzun Menzil Planör + T-Kuyruk */
   {
     id: 'karayel-t',
+    code: 'TF-02',
     name: 'KARAYEL-T "Uzun Menzil"',
     tag: 'Polihedral · T-Kuyruk',
     role: 'Maksimum Havada Kalış (60+ dk)',
     summary: '2,16 m yüksek narinlikli çift açılı (polihedral) kanat ve temiz hava akışlı T-kuyruk.',
-    whyGood: 'Yüksek açıklık/veter oranı (AR 14.4) ile en yüksek süzülme verimi (L/D > 14); T-kuyruk kanat türbülansının üzerinde tertemiz çalışır.',
+    whyGood: 'Yüksek açıklık/veter oranı (AR 14.4) ile en yüksek süzülme verimi (L/D > 14); termik akımlarda motorsuz tırmanabilir.',
     buildNote: 'Orta kanat düz, dış paneller 7° kırık (polihedral) — sıcak telle kesimi kolay, tek 10 mm karbon boru spar + balsa T-kuyruk.',
-    servos: 4, difficulty: 'Orta',
+    servos: 4, difficulty: 'Orta', hasFlaps: true, battCells: 4, battMah: 3300,
     colors: { body: 0xf8fafc, wing: 0xf1f5f9, accent: 0x0ea5e9, ctrl: 0x0284c7 },
     propLayout: 'front',
     boomType: 'single',
@@ -96,13 +98,14 @@ export const AIRCRAFT_CATALOG = [
   /* 3) ATMACA-2B — Çift Borulu + Ters-V Kuyruk (TB2 Mimarisi, İtici) */
   {
     id: 'atmaca-2b',
+    code: 'TF-03',
     name: 'ATMACA-2B "İkiz Boru"',
     tag: 'Çift Boru · Ters-V · İtici',
     role: 'Otonom Keşif & Sensör Platformu',
     summary: 'Bayraktar TB2 ilhamlı çift karbon kuyruk borulu, ters-V kuyruklu ve arka itici pervaneli mimari.',
     whyGood: 'Pervane arkada olduğundan burunda titreşimsiz geniş kamera/LiDAR alanı kalır; ters-V kuyruk yüksek yönsel kararlılık verir.',
     buildNote: 'Kanada paralel bağlanan 2 adet 10 mm karbon boru + ortada sade EPP gövde. TEKNOFEST yarışmalarında en çok ödül alan yapılardan biri.',
-    servos: 4, difficulty: 'Orta',
+    servos: 4, difficulty: 'Orta', hasFlaps: true, battCells: 4, battMah: 3300,
     colors: { body: 0xdbe2ea, wing: 0xcbd5e1, accent: 0x0f766e, ctrl: 0x14b8a6 },
     propLayout: 'pusher',
     boomType: 'twin',
@@ -139,13 +142,14 @@ export const AIRCRAFT_CATALOG = [
   /* 4) BORA-F — İleri Ok Açılı (-10°) Çevik Savaşan İHA */
   {
     id: 'bora-f',
+    code: 'TF-04',
     name: 'BORA-F "İleri Ok"',
     tag: 'İleri Ok Açılı · Savaşan',
     role: 'Yüksek Çeviklik & Savaşan İHA',
     summary: 'İleri ok açılı (-10°) karbon takviyeli çevik kanat + haç kuyruk + önden hızlı 9x6.5 pervane.',
     whyGood: 'İleri ok açısı hava akışını uca değil köke yönlendirir; sert dönüş ve yüksek hücum açısında bile kanatçıklar kilitlenmez.',
     buildNote: 'Kanatta 2 adet çapraz karbon spar (burulma rijitliği şart!) + ince EPP gövde. Savaşan İHA takımları için fark yaratan özgün tasarım.',
-    servos: 4, difficulty: 'Orta-Zor',
+    servos: 4, difficulty: 'Orta-Zor', hasFlaps: true, battCells: 4, battMah: 2500,
     colors: { body: 0x1e293b, wing: 0x334155, accent: 0xf43f5e, ctrl: 0xfb7185 },
     propLayout: 'front',
     boomType: 'fuselage',
@@ -182,13 +186,14 @@ export const AIRCRAFT_CATALOG = [
   /* 5) KARTAL-M2 — Çift Motorlu Ağır Yük & Kargo + H-Kuyruk */
   {
     id: 'kartal-m2',
+    code: 'TF-05',
     name: 'KARTAL-M2 "Çift Motor"',
     tag: 'Çift Motor · H-Kuyruk',
     role: 'Yüksek Taşıma & Sıfır Tork',
     summary: 'Kanat üstü ters dönen çift önden çekici motor (2x 8x5) + ikiz dikey H-kuyruk + geniş kargo gövdesi.',
     whyGood: 'Ters dönen iki pervane tork etkisini sıfırlar; burun tamamen yük/kamera için boş kalır ve pervane akışı ikiz H-kuyruğu doğrudan besler.',
     buildNote: 'Düz yüksek kanat üzerine 2 motor yatağı + 2x 30A ESC; kargo/su bırakma görevleri için çok güvenilir.',
-    servos: 5, difficulty: 'Orta',
+    servos: 5, difficulty: 'Orta', hasFlaps: true, battCells: 4, battMah: 4000,
     colors: { body: 0xf1f5f9, wing: 0xe2e8f0, accent: 0xd97706, ctrl: 0xf59e0b },
     propLayout: 'twin',
     boomType: 'fuselage',
@@ -225,13 +230,14 @@ export const AIRCRAFT_CATALOG = [
   /* 6) TURNA-K — Stall Korumalı Kanard (Ön Kanatlı) + Çift Uç Dikey Kuyruk */
   {
     id: 'turna-k',
+    code: 'TF-06',
     name: 'TURNA-K "Kanard"',
     tag: 'Kanard · Çift Uç Kuyruk',
     role: 'Doğal Stall Korumalı Özgün Tasarım',
     summary: 'Long-EZ ilhamlı: önde yüksek verimli kanard + arkada ok açılı ana kanat + uçlarda ikiz dikey kuyruk.',
     whyGood: 'Ön kanat (kanard) ana kanattan önce stall olacak şekilde ayarlanır; uçak asla ani spora girmez, burnunu nazikçe indirip toparlar.',
     buildNote: 'Gövde öne uzanır, ana kanat ve uç dikey kuyruklar sıcak telle EPP/XPS kesilip tek parça gibi birleştirilir.',
-    servos: 4, difficulty: 'Zor',
+    servos: 4, difficulty: 'Zor', hasFlaps: true, battCells: 4, battMah: 2800,
     colors: { body: 0xf8fafc, wing: 0xf1f5f9, accent: 0x7c3aed, ctrl: 0xa78bfa },
     propLayout: 'pusher',
     boomType: 'fuselage',
@@ -246,7 +252,6 @@ export const AIRCRAFT_CATALOG = [
     },
     winglet: { h: 0.20, c: 0.115, a: 3.1, cd0: 0.010, hasRudder: true },
     tail: {
-      // Kanard (önde! s=0.12)
       rootS: 0.11, tipS: 0.15, rootY: 0.032, rootC: 0.105, tipC: 0.072,
       halfSpan: 0.285, n: 4, a: 4.7, inc: 2.3 * DEG, ar: 6.4, isCanard: true,
     },
@@ -269,13 +274,14 @@ export const AIRCRAFT_CATALOG = [
   /* 7) ALBATROS-G — Ters Martı (Inverted Gull-Wing) + Büyük Pervane */
   {
     id: 'albatros-g',
+    code: 'TF-07',
     name: 'ALBATROS-G "Ters Martı"',
     tag: 'Ters Martı · Büyük Pervane',
     role: 'Yüksek İtki Verimi & Sağlam İniş',
     summary: 'İç paneli aşağı (-10°), dış paneli yukarı (+6°) kırık ters martı kanat + büyük 11x6 pervane.',
     whyGood: 'İniş takımı kanadın en alçak dirseğinden çıkar -> hem çok kısa ve hafif bacaklar hem de 11 inç verimli büyük pervane için bol yer açıklığı!',
     buildNote: '2 düz panelin 3B baskı karbon dirsek bağlantı elemanı ile birleştirilmesiyle çok sağlam ve dikkat çekici bir yapı oluşur.',
-    servos: 4, difficulty: 'Orta',
+    servos: 4, difficulty: 'Orta', hasFlaps: true, battCells: 4, battMah: 3300,
     colors: { body: 0x0f172a, wing: 0x1e3a5f, accent: 0xf59e0b, ctrl: 0x38bdf8 },
     propLayout: 'front',
     boomType: 'fuselage',
@@ -312,13 +318,14 @@ export const AIRCRAFT_CATALOG = [
   /* 8) DELİCE-W — Kuyruksuz Harmanlanmış Uçan Kanat (BWB, Önden Pervane!) */
   {
     id: 'delice-w',
+    code: 'TF-08',
     name: 'DELİCE-W "Uçan Kanat"',
     tag: 'Kuyruksuz BWB · 2 Servo',
     role: 'En Hafif (1.08 kg) & En Hızlı (122 km/s)',
     summary: 'Kuyruksuz harmanlanmış uçan kanat + refleks kanat profili + çift winglet + önden çekici 9x6.5 pervane.',
     whyGood: 'Kuyruk ve kuyruk borusu olmadığı için en hafif ve en az sürüklemeli gövde; sadece 2 elevon servosuyla son derece sade ve hızlı!',
     buildNote: 'Tek parça sıcak tel EPP/XPS kanat + merkezde 3B baskı motor/pil podu. CG ayarı hassastır, otopilot (ArduPlane) ile mükemmel uçar.',
-    servos: 2, difficulty: 'Orta',
+    servos: 2, difficulty: 'Orta', hasFlaps: false, battCells: 4, battMah: 2200,
     colors: { body: 0x18181b, wing: 0x27272a, accent: 0x22d3ee, ctrl: 0x06b6d4 },
     propLayout: 'front',
     boomType: 'tailless',
@@ -352,13 +359,14 @@ export const AIRCRAFT_CATALOG = [
   /* 9) ANKA-U — Çift Borulu Yüksek U-Kuyruk (AIAA DBF Favorisi, Önden Çekici) */
   {
     id: 'anka-u',
+    code: 'TF-09',
     name: 'ANKA-U "DBF Kargo"',
     tag: 'Çift Boru · U-Kuyruk',
     role: 'Modüler Görev & Arka Kargo Kapağı',
     summary: 'AIAA DBF birincisi düzen: önden çekici motor + çift karbon boru + yüksek köprü U-kuyruk.',
     whyGood: 'Ön çekici pervane kalkışta dümenlere ekstra kontrol verir; gövdenin arka kısmı tamamen boş olduğu için kargo/paraşüt/sürü İHA bırakma kapağı konabilir.',
     buildNote: 'Kutu kesitli kolay kesilen lazer kontrplak/EPP gövde + kanattan çıkan 2 adet 10 mm karbon boru + üstten köprü yatay kuyruk.',
-    servos: 5, difficulty: 'Kolay-Orta',
+    servos: 5, difficulty: 'Kolay-Orta', hasFlaps: true, battCells: 4, battMah: 3300,
     colors: { body: 0xf1f5f9, wing: 0xe2e8f0, accent: 0x16a34a, ctrl: 0x22c55e },
     propLayout: 'front',
     boomType: 'twin',
@@ -395,13 +403,14 @@ export const AIRCRAFT_CATALOG = [
   /* 10) DOĞAN-STOL — Kısa Kalkış & En Affedici Eğitim/Gözlem Referansı */
   {
     id: 'dogan-stol',
+    code: 'TF-10',
     name: 'DOĞAN-STOL "Kısa Pist"',
     tag: 'Yüksek Kanat · STOL',
     role: 'En Kolay Üretim & 10 m Kalkış',
     summary: 'Geniş alanlı yüksek Clark-Y kanat + klasik kuyruk + yüksek torklu 11x5.5 önden çekici pervane.',
     whyGood: '6.8 m/s (24 km/s) ultra düşük stall hızı ile ~10 metrede kalkar, kendi kendini düzeltir; rüzgârlı saha ve ilk uçuş testi için en güvenli model.',
     buildNote: 'Lazer kesim balsa/kontrplak veya düz EPP bloktan en hızlı ve en ucuza üretilen klasik yarışma referansı.',
-    servos: 4, difficulty: 'Kolay',
+    servos: 4, difficulty: 'Kolay', hasFlaps: true, battCells: 4, battMah: 3300,
     colors: { body: 0xfefce8, wing: 0xfef9c3, accent: 0xdc2626, ctrl: 0xef4444 },
     propLayout: 'front',
     boomType: 'fuselage',
@@ -434,4 +443,62 @@ export const AIRCRAFT_CATALOG = [
       { n: 'Görev faydalı yükü (150 g)',                       m: 0.150, s: 0.38, y: -0.05, payload: true },
     ],
   },
+
+  /* 11) SUNGUR-VTOL — Hibrit QuadPlane (4 Dikey Rotor + Sabit Kanat İtici) */
+  {
+    id: 'sungur-vtol',
+    code: 'TF-11',
+    name: 'SUNGUR-VTOL "QuadPlane"',
+    tag: 'VTOL 4+1 · Hibrit Sabit Kanat',
+    role: 'Pistsiz Dikey Kalkış & Yüksek Menzil',
+    summary: '4 dikey kaldırma rotoru + arka itici motor + çift karbon bom + ters-V kuyruk; helikopter gibi kalkıp uçak gibi süzülür.',
+    whyGood: 'Pist ve katapult olmadan her araziden dikey kalkar (Q-Hover), havada geçiş yapıp (Transition) sabit kanat verimliliğiyle 45+ dk görev yapar.',
+    buildNote: 'ATMACA-2B tabanlı çift karbon bom üzerine öne/arkaya uzatılmış 4 adet 2212 VTOL motoru (4-in-1 ESC) + ArduPlane Q_ENABLE=1 kurulumu.',
+    servos: 4, difficulty: 'İleri', hasFlaps: true, battCells: 6, battMah: 4500,
+    colors: { body: 0xe2e8f0, wing: 0xf1f5f9, accent: 0x06b6d4, ctrl: 0x0ea5e9 },
+    propLayout: 'pusher',
+    boomType: 'twin',
+    wingType: 'tapered',
+    tailType: 'inv-vtail',
+    wingletType: 'c-winglet',
+    fus: { len: 0.76, boomEnd: 1.24, boomZ: 0.30, w: 0.130, h: 0.135, yTail: 0.048 },
+    wing: {
+      halfSpan: 1.04, rootS: 0.34, rootC: 0.225, midC: 0.205, tipC: 0.135,
+      rootY: 0.050, dihedral: 2.2 * DEG, sweepTip: 0.05, incRoot: 1.0 * DEG, washout: -1.6 * DEG,
+      n: 12, a: 5.55, a0: -2.3 * DEG, cd0: 0.0108, ar: 10.9, e: 0.90, clmax: 1.40, foil: [0.025, 0.40, 0.120],
+    },
+    winglet: { h: 0.11, c: 0.09, a: 2.5, cd0: 0.009 },
+    tail: {
+      rootS: 1.12, tipS: 1.19, rootY: 0.195, rootC: 0.138, tipC: 0.115,
+      halfSpan: 0.32, dihedral: -30 * DEG, n: 5, a: 4.5, inc: 0.4 * DEG, ar: 4.9,
+    },
+    prop: { s: 0.79, y: 0.022, D: 0.254, pitch: 0.152, blades: 3, Tstatic: 22.0, Vpitch: 36.0, label: '10x6 itici + 4x 9" VTOL' },
+    vtol: {
+      boomZ: 0.30,
+      frontS: 0.10,
+      rearS: 0.78,
+      rotorY: 0.088,
+      rotorD: 0.23,
+      totalHoverThrust: 38.0, // N (yaklaşık 1.85x T/W dikey kalkış marjı)
+      hoverPowerW: 285,
+    },
+    fusCdA: 0.0068, fusCdAside: 0.018, Vcruise: 17.5, targetSM: 0.14, battWh: 99.9,
+    gear: { noseS: 0.12, mainOffset: 0.085, mainZ: 0.24, h: 0.235 },
+    payload: { s: 0.44, m: 0.180 },
+    parts: [
+      { n: 'Yüksek açıklıklı VTOL kanat (2.08 m + 10 mm spar)', m: 0.340, dist: 'wing' },
+      { n: 'Çift karbon VTOL/Kuyruk bomları + Ters-V kuyruk',    m: 0.165, dist: 'tail' },
+      { n: '4x VTOL Dikey Motor 2216 + 4x 9" pervane + 4in1',   m: 0.330, s: 0.44, y: 0.075 },
+      { n: 'Arka itici motor 2826 + 10x6 3-pal + ESC',          m: 0.220, s: 0.74, y: 0.022 },
+      { n: 'Geniş hibrit sensör gövdesi (EPP + karbon)',        m: 0.235, s: 0.38, y: 0.0 },
+      { n: 'Batarya 6S 4500 mAh LiPo',                          m: 0.560, batt: true, y: -0.008 },
+      { n: 'Pixhawk 6C + RTK GPS + Airspeed + Kamera + 4 Servo',m: 0.245, s: 0.26, y: 0.01 },
+      { n: 'Sabit karbon kızak/iniş takımı',                    m: 0.085, s: 0.44, y: -0.12 },
+      { n: 'Görev faydalı yükü (180 g)',                        m: 0.180, s: 0.44, y: -0.055, payload: true },
+    ],
+  },
 ];
+
+export function cloneSpec(spec) {
+  return JSON.parse(JSON.stringify(spec));
+}
