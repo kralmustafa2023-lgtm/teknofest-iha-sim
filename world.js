@@ -818,6 +818,17 @@ export function buildWorld(scene) {
     }
   }
 
+  function spawnWaterSplash(pos) {
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      spawnFxItem({
+        pos: [pos[0], -0.6, pos[2]],
+        vel: [Math.cos(a) * (2.0 + Math.random() * 4.5), 4.5 + Math.random() * 6.5, Math.sin(a) * (2.0 + Math.random() * 4.5)],
+        color: i % 2 === 0 ? 0xe0f2fe : 0x7dd3fc, size: 0.55 + Math.random() * 0.45, life: 1.8, gravity: 9.81, grow: 1.9,
+      });
+    }
+  }
+
   function clearFx() {
     while (fxList.length) {
       const f = fxList.pop();
@@ -848,11 +859,222 @@ export function buildWorld(scene) {
   }
   function clearTrails() { trails.forEach(tr => { tr.count = 0; tr.line.geometry.setDrawRange(0, 0); }); }
 
+  /* ---- 12B) AYDINLIK ULTRA-GERÇEKÇİ TEKNOFEST HAVACILIK AR-GE HANGARI ---- */
   const studioGroup = new THREE.Group();
-  const studioGrid = new THREE.GridHelper(12, 24, 0x38bdf8, 0x1e293b); studioGrid.position.y = -0.22;
-  const studioPad = new THREE.Mesh(new THREE.CircleGeometry(2.3, 48), new THREE.MeshStandardMaterial({ color: 0x141c25, roughness: 0.78, metalness: 0.28 }));
-  studioPad.rotation.x = -Math.PI / 2; studioPad.position.y = -0.222; studioPad.receiveShadow = true;
-  studioGroup.add(studioGrid, studioPad); studioGroup.visible = false; scene.add(studioGroup);
+  {
+    const floorY = -0.235;
+    // 1) Parlak açık gri epoksi hangar zemini + güvenlik çizgileri + cetvel
+    const makeHangarFloorTex = () => {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#cfd8e3'; ctx.fillRect(0, 0, 1024, 1024);
+      // İnce beton/epoksi doku
+      for (let i = 0; i < 18000; i++) {
+        const v = 196 + Math.floor(Math.random() * 22);
+        ctx.fillStyle = `rgb(${v},${v + 5},${v + 12})`;
+        ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 3, 3);
+      }
+      // Epoksi zemin karoları
+      ctx.strokeStyle = 'rgba(100,116,139,0.22)'; ctx.lineWidth = 2;
+      for (let k = 0; k <= 1024; k += 128) {
+        ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(k, 1024); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, k); ctx.lineTo(1024, k); ctx.stroke();
+      }
+      // Güvenlik yürüyüş koridoru sarı çizgileri
+      ctx.strokeStyle = '#eab308'; ctx.lineWidth = 10;
+      ctx.strokeRect(110, 110, 804, 804);
+      // Merkez ölçüm artısı ve metre halkaları
+      ctx.strokeStyle = 'rgba(2,132,199,0.45)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(512, 512, 165, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(512, 512, 265, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([10, 8]);
+      ctx.beginPath(); ctx.moveTo(150, 512); ctx.lineTo(874, 512); ctx.moveTo(512, 150); ctx.lineTo(512, 874); ctx.stroke();
+      ctx.setLineDash([]);
+      const tex = new THREE.CanvasTexture(c); tex.anisotropy = 8; tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const hFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 14),
+      new THREE.MeshStandardMaterial({ map: makeHangarFloorTex(), roughness: 0.36, metalness: 0.14 })
+    );
+    hFloor.rotation.x = -Math.PI / 2; hFloor.position.y = floorY; hFloor.receiveShadow = true;
+    studioGroup.add(hFloor);
+
+    // 2) Merkezi Modern Sergi Platformu (Fırçalanmış alüminyum halka + açık gümüş zemin!)
+    const padTexCanvas = document.createElement('canvas'); padTexCanvas.width = 512; padTexCanvas.height = 512;
+    {
+      const ctx = padTexCanvas.getContext('2d');
+      const g = ctx.createRadialGradient(256, 256, 20, 256, 256, 256);
+      g.addColorStop(0, '#eef3f8'); g.addColorStop(0.78, '#d5dfe9'); g.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(15,23,42,0.22)'; ctx.lineWidth = 2;
+      for (const r of [90, 150, 210]) { ctx.beginPath(); ctx.arc(256, 256, r, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(256, 256, 238, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#334155'; ctx.font = 'bold 16px ui-monospace, monospace'; ctx.textAlign = 'center';
+      ctx.fillText('1.0 m', 256, 174); ctx.fillText('2.0 m', 256, 114);
+      ctx.fillText('TEKNOFEST AR-GE PLATFORMU', 256, 444);
+    }
+    const padTex = new THREE.CanvasTexture(padTexCanvas); padTex.colorSpace = THREE.SRGBColorSpace;
+    const studioPad = new THREE.Mesh(
+      new THREE.CylinderGeometry(2.15, 2.25, 0.035, 64),
+      new THREE.MeshStandardMaterial({ map: padTex, roughness: 0.42, metalness: 0.18 })
+    );
+    studioPad.position.y = floorY + 0.017; studioPad.receiveShadow = true;
+    const padRim = new THREE.Mesh(
+      new THREE.TorusGeometry(2.18, 0.025, 10, 64),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.7 })
+    );
+    padRim.rotation.x = Math.PI / 2; padRim.position.y = floorY + 0.03;
+    studioGroup.add(studioPad, padRim);
+
+    // 3) Aydınlık Endüstriyel Hangar Duvarları, Süpürgelik & Çelik Makas Çatı!
+    const wallLightMat = new THREE.MeshStandardMaterial({ color: 0xe6edf5, roughness: 0.82, metalness: 0.04 });
+    const dadoMat      = new THREE.MeshStandardMaterial({ color: 0x3b495a, roughness: 0.65, metalness: 0.15 });
+    const trussMat     = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.48, metalness: 0.58 });
+    const stripeMat    = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.4 });
+
+    // Arka duvar (-Z = -5.8) & Sol duvar (-X = -6.8) & Sağ duvar (+X = +6.8)
+    const addWall = (w, h, x, z, ry) => {
+      const wg = new THREE.Group(); wg.position.set(x, floorY, z); wg.rotation.y = ry;
+      const upper = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallLightMat);
+      upper.position.y = h * 0.5; upper.receiveShadow = true;
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(w, 1.15, 0.08), dadoMat);
+      lower.position.set(0, 0.575, 0.02);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, 0.10), stripeMat);
+      band.position.set(0, 1.18, 0.02);
+      wg.add(upper, lower, band);
+      studioGroup.add(wg);
+    };
+    addWall(15.6, 5.4, 0, -5.8, 0);
+    addWall(13.6, 5.4, -6.8, 0, Math.PI / 2);
+    addWall(13.6, 5.4, 6.8, 0, -Math.PI / 2);
+
+    // Çelik çatı kirişleri + tavan panelleri + 4 adet parlak LED tavan softbox barı!
+    const roofCeiling = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), new THREE.MeshStandardMaterial({ color: 0xd8e2ec, roughness: 0.9 }));
+    roofCeiling.rotation.x = Math.PI / 2; roofCeiling.position.y = floorY + 5.35;
+    studioGroup.add(roofCeiling);
+
+    const ledBarMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    for (let xi = -4.8; xi <= 4.8; xi += 2.4) {
+      const girder = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 13.4), trussMat);
+      girder.position.set(xi, floorY + 5.15, 0);
+      const colL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.3, 0.24), trussMat);
+      colL.position.set(xi, floorY + 2.65, -5.65);
+      studioGroup.add(girder, colL);
+    }
+    for (const lz of [-2.4, 0, 2.4]) {
+      const ledHousing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.08, 0.42), trussMat);
+      ledHousing.position.set(0, floorY + 5.02, lz);
+      const ledStrip = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 0.34), ledBarMat);
+      ledStrip.rotation.x = Math.PI / 2; ledStrip.position.set(0, floorY + 4.97, lz);
+      studioGroup.add(ledHousing, ledStrip);
+    }
+
+    // Açık Güneşli Hangar Kapısı (+Z = +5.8): Dışarıda parlak gökyüzü & pist manzarası!
+    const skyBackdropCanvas = document.createElement('canvas'); skyBackdropCanvas.width = 512; skyBackdropCanvas.height = 256;
+    {
+      const ctx = skyBackdropCanvas.getContext('2d');
+      const sg = ctx.createLinearGradient(0, 0, 0, 256);
+      sg.addColorStop(0, '#3b82f6'); sg.addColorStop(0.55, '#bae6fd'); sg.addColorStop(0.70, '#789262'); sg.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = sg; ctx.fillRect(0, 0, 512, 256);
+      // Uzak bulutlar
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.ellipse(140, 75, 62, 16, 0, 0, Math.PI * 2); ctx.ellipse(360, 58, 75, 18, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    const openDoor = new THREE.Mesh(
+      new THREE.PlaneGeometry(11.5, 4.5),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(skyBackdropCanvas) })
+    );
+    openDoor.rotation.y = Math.PI; openDoor.position.set(0, floorY + 2.25, 6.2);
+    const doorFrameTop = new THREE.Mesh(new THREE.BoxGeometry(15.6, 1.0, 0.35), dadoMat);
+    doorFrameTop.position.set(0, floorY + 4.9, 6.1);
+    studioGroup.add(openDoor, doorFrameTop);
+
+    // 4) Arka Duvar Kurumsal TEKNOFEST AR-GE Panosu + Blueprint Teknik Çizim Panosu
+    const signCanvas = document.createElement('canvas'); signCanvas.width = 1024; signCanvas.height = 256;
+    {
+      const ctx = signCanvas.getContext('2d');
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, 1024, 256);
+      ctx.fillStyle = '#0284c7'; ctx.fillRect(0, 0, 1024, 14);
+      ctx.fillStyle = '#f59e0b'; ctx.fillRect(0, 242, 1024, 14);
+      // Türk bayrağı amblemi
+      ctx.fillStyle = '#dc2626'; ctx.fillRect(36, 56, 140, 94);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(92, 103, 25, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(100, 103, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(130, 103, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 52px system-ui, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('TEKNOFEST İHA AR-GE HANGARI', 205, 114);
+      ctx.fillStyle = '#38bdf8'; ctx.font = '600 26px ui-monospace, monospace';
+      ctx.fillText('17 ÖZGÜN MİMARİ · VTOL · EDF JET · 6-DOF TEST MERKEZİ', 205, 168);
+    }
+    const signTex = new THREE.CanvasTexture(signCanvas); signTex.colorSpace = THREE.SRGBColorSpace;
+    const hSign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 0.08), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 }));
+    hSign.position.set(0, floorY + 3.2, -5.72);
+    studioGroup.add(hSign);
+
+    // Blueprint teknik pano (sağ arka duvar)
+    const bpCanvas = document.createElement('canvas'); bpCanvas.width = 512; bpCanvas.height = 320;
+    {
+      const ctx = bpCanvas.getContext('2d');
+      ctx.fillStyle = '#0c4a6e'; ctx.fillRect(0, 0, 512, 320);
+      ctx.strokeStyle = 'rgba(186,230,253,0.18)'; ctx.lineWidth = 1;
+      for (let x = 0; x < 512; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 320); ctx.stroke(); }
+      for (let y = 0; y < 320; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke(); }
+      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 2.5;
+      // NACA kanat profili çizimi
+      ctx.beginPath(); ctx.moveTo(50, 140); ctx.quadraticCurveTo(180, 65, 450, 140); ctx.quadraticCurveTo(180, 175, 50, 140); ctx.stroke();
+      ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(35, 140); ctx.lineTo(470, 140); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#bae6fd'; ctx.font = 'bold 18px ui-monospace, monospace';
+      ctx.fillText('NACA AERODİNAMİK KESİT & CG ANALİZİ', 38, 42);
+      ctx.fillText('CL/CD OPTİMİZASYONU · KARBON SPAR', 38, 285);
+    }
+    const bpBoard = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.4, 0.05), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(bpCanvas), roughness: 0.45 }));
+    bpBoard.position.set(4.3, floorY + 2.55, -5.72);
+    studioGroup.add(bpBoard);
+
+    // 5) Mühendislik Çalışma Tezgâhı + Bilgisayar + Kırmızı Takım Arabası!
+    const bench = new THREE.Group(); bench.position.set(-3.9, floorY, -4.7);
+    const bTop = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.08, 0.9), new THREE.MeshStandardMaterial({ color: 0xc29b61, roughness: 0.65 }));
+    bTop.position.y = 0.90; bTop.castShadow = true;
+    const bFrame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.88, 0.82), dadoMat);
+    bFrame.position.y = 0.44;
+    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.04), new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0x0ea5e9, emissiveIntensity: 0.35 }));
+    mon.position.set(-0.4, 1.22, -0.2);
+    const monStand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), trussMat);
+    monStand.position.set(-0.4, 1.0, -0.2);
+    bench.add(bTop, bFrame, mon, monStand);
+    studioGroup.add(bench);
+
+    // Kırmızı 6 çekmeceli takım arabası (Tool Chest)
+    const chest = new THREE.Group(); chest.position.set(-1.9, floorY, -4.85);
+    const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.02, 0.58), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.35 }));
+    cBody.position.y = 0.56; cBody.castShadow = true;
+    for (let d = 0; d < 5; d++) {
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.025, 0.03), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 }));
+      handle.position.set(0, 0.22 + d * 0.17, 0.30); chest.add(handle);
+    }
+    chest.add(cBody);
+    studioGroup.add(chest);
+
+    // 4 köşe güvenlik dubası / bariyer direği
+    for (const [bx, bz] of [[-2.6, -2.6], [2.6, -2.6], [-2.6, 2.6], [2.6, 2.6]]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.85, 10), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 }));
+      post.position.set(bx, floorY + 0.425, bz);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.05, 12), dadoMat);
+      base.position.set(bx, floorY + 0.025, bz);
+      studioGroup.add(post, base);
+    }
+
+    // 6) Hangar İçi Aydınlık 3-Noktalı Stüdyo Işıkları!
+    const hLight1 = new THREE.PointLight(0xffffff, 24, 18, 1.2); hLight1.position.set(0, floorY + 4.4, 0.6);
+    const hLight2 = new THREE.PointLight(0xe0f2fe, 16, 16, 1.3); hLight2.position.set(-4.2, floorY + 3.8, -2.2);
+    const hLight3 = new THREE.PointLight(0xfff7ed, 16, 16, 1.3); hLight3.position.set(4.2, floorY + 3.8, 2.2);
+    studioGroup.add(hLight1, hLight2, hLight3);
+  }
+  studioGroup.visible = false;
+  scene.add(studioGroup);
 
   function resetGates() {
     gates.forEach((gt, i) => {
@@ -983,6 +1205,6 @@ export function buildWorld(scene) {
     worldGroup, studioGroup, gates, targetPos, thermals, thermalGroup,
     droppedPod, ccipRing, trails, pushTrail, clearTrails, resetGates, catapult,
     updateEnv, terrainHeight, sampleThermal, setTimeOfDay,
-    spawnTouchdownPuff, spawnCrashBurst, spawnImpactDust, clearFx,
+    spawnTouchdownPuff, spawnCrashBurst, spawnImpactDust, spawnWaterSplash, clearFx,
   };
 }

@@ -224,19 +224,21 @@ export function buildAircraftMesh(model) {
     const hw = spec.fus.w * 0.52, hh = spec.fus.h * 0.52;
     const isFrontProp = spec.propLayout === 'front';
     const isPusher = spec.propLayout === 'pusher';
+    const isTwinFus = spec.boomType === 'twin-fuselage';
+    const isChined = !!spec.fus.chined;
+    const fusZList = isTwinFus ? [spec.fus.boomZ || 0.28, -(spec.fus.boomZ || 0.28)] : [0];
     const N = 32, M = 24;
-    const pos = [], uvs = [], idx = [];
 
     const podSec = (u) => {
       let hyTop, hyBot, hz, yC = 0;
       if (u < 0.25) {
         const s = u / 0.25;
-        const e = Math.pow(Math.sin(s * Math.PI * 0.5), 0.72);
-        const noseR = isFrontProp ? 0.022 : 0.009;
+        const e = Math.pow(Math.sin(s * Math.PI * 0.5), isChined ? 0.85 : 0.72);
+        const noseR = (isFrontProp || isTwinFus) ? 0.022 : 0.009;
         hyTop = noseR + (hh - noseR) * e;
         hyBot = noseR + (hh * 0.82 - noseR) * e;
         hz = noseR + (hw - noseR) * e;
-        yC = isFrontProp ? spec.prop.y * (1 - s) : -0.008 * (1 - s);
+        yC = (isFrontProp || isTwinFus) ? spec.prop.y * (1 - s) : -0.008 * (1 - s);
       } else if (u < 0.58) {
         hyTop = hh; hyBot = hh * 0.84; hz = hw; yC = 0.003;
       } else {
@@ -251,51 +253,66 @@ export function buildAircraftMesh(model) {
       return { hyTop, hyBot, hz, yC };
     };
 
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, s = u * L, cs = podSec(u), x = cgS - s;
-      for (let j = 0; j <= M; j++) {
-        const a = (j / M) * Math.PI * 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const yL = sa >= 0 ? Math.pow(sa, 0.90) * cs.hyTop : -Math.pow(-sa, 0.82) * cs.hyBot;
-        pos.push(x, cs.yC + yL - cgY, ca * cs.hz);
-        uvs.push(u * 2, j / M);
+    for (const fzOff of fusZList) {
+      const pos = [], uvs = [], idx = [];
+      for (let i = 0; i <= N; i++) {
+        const u = i / N, s = u * L, cs = podSec(u), x = cgS - s;
+        for (let j = 0; j <= M; j++) {
+          const a = (j / M) * Math.PI * 2;
+          const ca = Math.cos(a), sa = Math.sin(a);
+          let yL, zL;
+          if (isChined) {
+            yL = sa >= 0 ? Math.pow(sa, 1.25) * cs.hyTop : -Math.pow(-sa, 1.35) * cs.hyBot * 0.72;
+            zL = Math.sign(ca) * Math.pow(Math.abs(ca), 0.78) * cs.hz * (sa < 0 ? 0.92 : 1.0);
+          } else {
+            yL = sa >= 0 ? Math.pow(sa, 0.90) * cs.hyTop : -Math.pow(-sa, 0.82) * cs.hyBot;
+            zL = ca * cs.hz;
+          }
+          pos.push(x, cs.yC + yL - cgY, zL + fzOff);
+          uvs.push(u * 2, j / M);
+        }
+      }
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < M; j++) {
+          const a = i * (M + 1) + j, b = (i + 1) * (M + 1) + j, c = (i + 1) * (M + 1) + j + 1, d = i * (M + 1) + j + 1;
+          idx.push(a, d, b, b, d, c);
+        }
+      }
+      const fGeo = new THREE.BufferGeometry();
+      fGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      fGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      fGeo.setIndex(idx); fGeo.computeVertexNormals();
+      const fusMesh = new THREE.Mesh(fGeo, mats.body);
+      fusMesh.castShadow = fusMesh.receiveShadow = true;
+      airframe.add(fusMesh);
+
+      const canS = spec.tailType === 'canard' ? 0.34 : Math.min(L * 0.38, 0.28);
+      const canGeo = new THREE.SphereGeometry(hw * 0.76, isChined ? 8 : 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+      canGeo.scale(2.5, isChined ? 0.52 : 0.62, 0.88);
+      const canopy = new THREE.Mesh(canGeo, mats.canopy);
+      canopy.position.copy(toB(canS, hh * 0.68, fzOff));
+      airframe.add(canopy);
+
+      for (const side of [1, -1]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(L * 0.52, 0.006, 0.008), mats.accent);
+        stripe.position.copy(toB(L * 0.42, 0.004, fzOff + side * (hw + 0.001)));
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.014, 0.006), mats.carbon);
+        vent.position.copy(toB(L * 0.24, -0.012, fzOff + side * (hw * 0.94)));
+        airframe.add(stripe, vent);
       }
     }
-    for (let i = 0; i < N; i++) {
-      for (let j = 0; j < M; j++) {
-        const a = i * (M + 1) + j, b = (i + 1) * (M + 1) + j, c = (i + 1) * (M + 1) + j + 1, d = i * (M + 1) + j + 1;
-        idx.push(a, d, b, b, d, c);
-      }
-    }
-    const fGeo = new THREE.BufferGeometry();
-    fGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    fGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    fGeo.setIndex(idx); fGeo.computeVertexNormals();
-    const fusMesh = new THREE.Mesh(fGeo, mats.body);
-    fusMesh.castShadow = fusMesh.receiveShadow = true;
-    airframe.add(fusMesh);
-
-    // Kanopi + kanopi çerçevesi
-    const canS = spec.tailType === 'canard' ? 0.34 : Math.min(L * 0.38, 0.28);
-    const canGeo = new THREE.SphereGeometry(hw * 0.78, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    canGeo.scale(2.5, 0.62, 0.90);
-    const canopy = new THREE.Mesh(canGeo, mats.canopy);
-    canopy.position.copy(toB(canS, hh * 0.72, 0));
-    airframe.add(canopy);
-
-    // Yan yarış şeridi + motor soğutma hava girişi (NACA duct)
-    for (const side of [1, -1]) {
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(L * 0.52, 0.006, 0.008), mats.accent);
-      stripe.position.copy(toB(L * 0.42, 0.004, side * (hw + 0.001)));
-      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.014, 0.006), mats.carbon);
-      vent.position.copy(toB(L * 0.24, -0.012, side * (hw * 0.94)));
-      airframe.add(stripe, vent);
+    if (isTwinFus) {
+      const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.036, 0.22, 8, 16), mats.carbon);
+      pod.rotation.z = Math.PI / 2;
+      pod.position.copy(toB(spec.wing.rootS + 0.12, -0.024, 0));
+      airframe.add(pod);
     }
 
-    // Gimbal EO Kamera Podu (stabilize görev kamerası!)
-    const camPos = (isPusher || spec.propLayout === 'twin')
-      ? toB(0.08, -(hh * 0.72), 0)
-      : toB(0.22, -(hh * 0.90), 0);
+    // Gimbal EO Kamera Podu, İniş Farı, Beacon & GPS (çift gövdede sağ gövde/merkez pod üzerine tam hizalı!)
+    const accZ = isTwinFus ? (spec.fus.boomZ || 0.28) : 0;
+    const camPos = isTwinFus
+      ? toB(spec.wing.rootS + 0.02, -0.052, 0)
+      : ((isPusher || spec.propLayout === 'twin') ? toB(0.08, -(hh * 0.72), 0) : toB(0.22, -(hh * 0.90), 0));
     const gimbalBase = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.019, 0.014, 14), mats.carbon);
     gimbalBase.position.copy(camPos).add(new THREE.Vector3(0, 0.014, 0));
     const cam = new THREE.Mesh(new THREE.SphereGeometry(0.020, 16, 12), mats.canopy);
@@ -305,27 +322,24 @@ export function buildAircraftMesh(model) {
     camRing.position.copy(camPos).add(new THREE.Vector3(0.016, -0.004, 0));
     airframe.add(gimbalBase, cam, camRing);
 
-    // İniş farı (Landing LED + Gece SpotLight!)
-    const lampPos = toB(0.11, -(hh * 0.62), 0);
+    const lampPos = toB(0.11, -(hh * 0.62), accZ);
     const lampLens = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), mats.headlamp);
     lampLens.position.copy(lampPos);
     airframe.add(lampLens);
 
-    // Gövde altı kırmızı anti-collision beacon
     const beaconMesh = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), mats.beacon);
-    beaconMesh.position.copy(toB(L * 0.62, -(hh * 0.85), 0));
+    beaconMesh.position.copy(toB(L * 0.62, -(hh * 0.85), accZ));
     airframe.add(beaconMesh);
 
-    // GPS kubbesi + Çift 2.4 GHz V-Anten
     const gpsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.022, 8), mats.carbon);
-    gpsMast.position.copy(toB(L * 0.56, hh * 0.96 + 0.010, 0));
+    gpsMast.position.copy(toB(L * 0.56, hh * 0.96 + 0.010, accZ));
     const gps = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.006, 16), mats.carbon);
-    gps.position.copy(toB(L * 0.56, hh * 0.96 + 0.022, 0));
+    gps.position.copy(toB(L * 0.56, hh * 0.96 + 0.022, accZ));
     airframe.add(gpsMast, gps);
 
     for (const side of [1, -1]) {
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.0012, 0.0018, 0.068, 6), mats.carbon);
-      ant.position.copy(toB(L * 0.66, hh * 0.85 + 0.024, side * 0.018));
+      ant.position.copy(toB(L * 0.66, hh * 0.85 + 0.024, accZ + side * 0.018));
       ant.rotation.x = side * 0.42;
       airframe.add(ant);
     }
@@ -595,6 +609,54 @@ export function buildAircraftMesh(model) {
           fn: (c) => c.pitch * 0.42,
         });
       }
+    } else if (tt === 'box-wing') {
+      const tipBot = wingStation(1.0, spec);
+      const yTipTop = tipBot.y + (spec.wing.boxHeight || 0.24);
+      for (const side of [1, -1]) {
+        const secs = [];
+        for (let i = 0; i <= 10; i++) {
+          const u = i / 10;
+          secs.push({
+            le: toB(tl.rootS + (tipBot.sLE - tl.rootS) * u, tl.rootY + (yTipTop - tl.rootY) * u, side * spec.wing.halfSpan * u),
+            chord: tl.rootC + (tl.tipC - tl.rootC) * u, normal: new THREE.Vector3(0, 1, 0), prof: wingProf, twist: tl.inc,
+          });
+        }
+        airframe.add(loftRibbon(secs, mats.wing, { capStart: true, capEnd: true }));
+
+        const joinSecs = [];
+        for (let i = 0; i <= 6; i++) {
+          const u = i / 6;
+          joinSecs.push({
+            le: toB(tipBot.sLE, tipBot.y + (yTipTop - tipBot.y) * u, side * spec.wing.halfSpan),
+            chord: tipBot.chord + (tl.tipC - tipBot.chord) * u, normal: new THREE.Vector3(0, 0, 1), prof: symProf, twist: 0,
+          });
+        }
+        airframe.add(loftRibbon(joinSecs, mats.carbon, { capStart: true, capEnd: true }));
+
+        const v1 = toB(tl.rootS + tl.rootC * 0.72, tl.rootY, side * spec.wing.halfSpan * 0.08);
+        const v2 = toB(tl.rootS + (tipBot.sLE - tl.rootS) * 0.50 + (tl.rootC + tl.tipC) * 0.36, (tl.rootY + yTipTop) * 0.5, side * spec.wing.halfSpan * 0.50);
+        addControlSurface({
+          pA: side > 0 ? v1 : v2, pB: side > 0 ? v2 : v1,
+          chordA: tl.rootC * 0.26, chordB: tl.tipC * 0.26, thick: 0.007, mat: mats.accent,
+          normalRef: new THREE.Vector3(0, 1, 0), addHorn: true,
+          fn: (c) => -c.pitch * 0.42,
+        });
+      }
+      const fSecs = [];
+      for (let i = 0; i <= 5; i++) {
+        const u = i / 5;
+        fSecs.push({
+          le: toB(tl.finS + 0.03 * u, (spec.fus.yTail || 0.02) + tl.finH * u, 0),
+          chord: tl.finC * (1 - 0.20 * u), normal: new THREE.Vector3(0, 0, 1), prof: symProf, twist: 0,
+        });
+      }
+      airframe.add(loftRibbon(fSecs, mats.body, { capStart: true, capEnd: true }));
+      addControlSurface({
+        pA: toB(tl.finS + tl.finC * 0.72, (spec.fus.yTail || 0.02) + 0.015, 0),
+        pB: toB(tl.finS + 0.03 + tl.finC * 0.56, (spec.fus.yTail || 0.02) + tl.finH * 0.92, 0),
+        chordA: tl.finC * 0.28, chordB: tl.finC * 0.22, thick: 0.007, mat: mats.accent,
+        normalRef: new THREE.Vector3(0, 0, 1), fn: (c) => c.yaw * 0.42,
+      });
     } else {
       for (const side of [1, -1]) {
         const secs = [];
@@ -640,22 +702,23 @@ export function buildAircraftMesh(model) {
     }
   }
 
-  /* ================= 5) PERVANE, BAKIR SARGILI FIRÇASIZ MOTOR & VTOL 4 ROTOR ================= */
+  /* ================= 5) PERVANE, BAKIR SARGILI FIRÇASIZ MOTOR, EDF JET, TİLT-ROTOR & VTOL ================= */
   const propGroups = [];
   const vtolRotors = [];
+  const tiltPods = [];
+  let edfGlowMat = null;
 
-  function buildPropAt(posVec, dirSign, spinSign) {
+  function buildPropAt(posVec, dirSign, spinSign, parentGrp = airframe) {
     const pg = new THREE.Group();
     pg.position.copy(posVec);
 
-    // Fırçasız motor çanı + bakır sargı detayı!
     const stator = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 16), mats.copper);
     stator.rotation.z = Math.PI / 2;
     stator.position.copy(posVec).add(new THREE.Vector3(-dirSign * 0.024, 0, 0));
     const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.022, 0.018, 20), mats.carbon);
     bell.rotation.z = Math.PI / 2;
     bell.position.copy(posVec).add(new THREE.Vector3(-dirSign * 0.014, 0, 0));
-    airframe.add(stator, bell);
+    parentGrp.add(stator, bell);
 
     const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.021, 0.052, 20), mats.metal);
     spinner.rotation.z = -dirSign * Math.PI / 2;
@@ -690,7 +753,7 @@ export function buildAircraftMesh(model) {
     const blur = new THREE.Mesh(new THREE.CircleGeometry(rMax * 0.98, 28), mats.propBlur);
     blur.rotation.y = Math.PI / 2;
     pg.add(blur);
-    airframe.add(pg);
+    parentGrp.add(pg);
     propGroups.push({ pg, spinSign });
   }
 
@@ -701,26 +764,75 @@ export function buildAircraftMesh(model) {
   } else if (spec.propLayout === 'twin') {
     for (const side of [1, -1]) {
       const zM = side * spec.prop.zTwin;
-      const nac = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.14, 8, 16), mats.body);
-      nac.rotation.z = Math.PI / 2;
-      nac.position.copy(toB(spec.prop.s + 0.09, spec.prop.y, zM));
-      airframe.add(nac);
+      if (spec.boomType !== 'twin-fuselage') {
+        const nac = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.14, 8, 16), mats.body);
+        nac.rotation.z = Math.PI / 2;
+        nac.position.copy(toB(spec.prop.s + 0.09, spec.prop.y, zM));
+        airframe.add(nac);
+      }
       buildPropAt(toB(spec.prop.s, spec.prop.y, zM), 1, side);
+    }
+  } else if (spec.propLayout === 'edf') {
+    const ep = toB(spec.prop.s, spec.prop.y, 0);
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.055, 0.022), mats.carbon);
+    pylon.position.copy(ep).add(new THREE.Vector3(0, -0.042, 0));
+    const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.046, 0.22, 24, 1, true), mats.body);
+    duct.rotation.z = Math.PI / 2; duct.position.copy(ep);
+    const ductInMat = mats.carbon.clone(); ductInMat.side = THREE.BackSide;
+    const ductIn = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.042, 0.215, 24, 1, true), ductInMat);
+    ductIn.rotation.z = Math.PI / 2; ductIn.position.copy(ep);
+    const intakeLip = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.005, 10, 24), mats.metal);
+    intakeLip.rotation.y = Math.PI / 2; intakeLip.position.copy(ep).add(new THREE.Vector3(0.11, 0, 0));
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.043, 0.065, 22, 1, true), mats.carbon);
+    nozzle.rotation.z = Math.PI / 2; nozzle.position.copy(ep).add(new THREE.Vector3(-0.14, 0, 0));
+    const fanG = new THREE.Group(); fanG.position.copy(ep).add(new THREE.Vector3(0.04, 0, 0));
+    fanG.add(new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), mats.metal));
+    for (let k = 0; k < 12; k++) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.036, 0.011), mats.prop);
+      const ang = (k * Math.PI * 2) / 12;
+      bl.position.set(0, Math.cos(ang) * 0.021, Math.sin(ang) * 0.021);
+      bl.rotation.x = ang; bl.rotation.y = 0.45;
+      fanG.add(bl);
+    }
+    propGroups.push({ pg: fanG, spinSign: 1 });
+    edfGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const exhaust = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.24, 16, 1, true), edfGlowMat);
+    exhaust.rotation.z = Math.PI / 2;
+    exhaust.position.copy(ep).add(new THREE.Vector3(-0.27, 0, 0));
+    airframe.add(pylon, duct, ductIn, intakeLip, nozzle, fanG, exhaust);
+  } else if (spec.propLayout === 'tilt-rotor') {
+    for (const side of [1, -1]) {
+      const zM = side * spec.prop.zTwin;
+      const pivotPos = toB(spec.prop.s + 0.06, spec.prop.y, zM);
+      const hubMount = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.035, 12), mats.carbon);
+      hubMount.rotation.x = Math.PI / 2; hubMount.position.copy(pivotPos);
+      airframe.add(hubMount);
+
+      const tiltGrp = new THREE.Group();
+      tiltGrp.position.copy(pivotPos);
+      const podShell = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.10, 8, 16), mats.body);
+      podShell.rotation.z = Math.PI / 2;
+      const podStripe = new THREE.Mesh(new THREE.TorusGeometry(0.0225, 0.0025, 8, 16), mats.accent);
+      podStripe.rotation.y = Math.PI / 2;
+      tiltGrp.add(podShell, podStripe);
+      buildPropAt(new THREE.Vector3(0.072, 0, 0), 1, side, tiltGrp);
+      airframe.add(tiltGrp);
+      tiltPods.push(tiltGrp);
     }
   }
 
-  // VTOL QuadPlane 4 Dikey Kaldırma Rotoru!
   if (spec.vtol) {
     const vt = spec.vtol;
-    const coords = [
-      [vt.frontS,  vt.boomZ,  1],
-      [vt.frontS, -vt.boomZ, -1],
-      [vt.rearS,   vt.boomZ, -1],
-      [vt.rearS,  -vt.boomZ,  1],
-    ];
+    const coords = vt.isTiltRotor
+      ? [[vt.rearS, 0, 1]]
+      : [
+          [vt.frontS,  vt.boomZ,  1],
+          [vt.frontS, -vt.boomZ, -1],
+          [vt.rearS,   vt.boomZ, -1],
+          [vt.rearS,  -vt.boomZ,  1],
+        ];
     for (const [rs, rz, spin] of coords) {
       const mp = toB(rs, vt.rotorY, rz);
-      // Dikey motor kaidesi + bakır sargılı çan
       const mount = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.026, 14), mats.carbon);
       mount.position.copy(mp).add(new THREE.Vector3(0, -0.020, 0));
       const coil = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.012, 12), mats.copper);
@@ -729,12 +841,11 @@ export function buildAircraftMesh(model) {
       mRing.rotation.x = Math.PI / 2; mRing.position.copy(mp).add(new THREE.Vector3(0, -0.008, 0));
       airframe.add(mount, coil, mRing);
 
-      // Dönen 2-pal dikey rotor
       const rg = new THREE.Group();
       rg.position.copy(mp);
       const hub = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.018, 12), mats.metal);
       hub.position.y = 0.008; rg.add(hub);
-      const rV = vt.rotorD * 0.5;
+      const rV = vt.isTiltRotor ? vt.rotorD * 0.40 : vt.rotorD * 0.5;
       for (const ang of [0, Math.PI]) {
         const blade = new THREE.Mesh(new THREE.BoxGeometry(rV * 0.94, 0.0028, 0.018), mats.prop);
         blade.position.set(Math.cos(ang) * rV * 0.48, 0.003, Math.sin(ang) * rV * 0.48);
@@ -781,12 +892,23 @@ export function buildAircraftMesh(model) {
   }
 
   const noseGearPivot = new THREE.Group();
-  noseGearPivot.position.copy(toB(gg.noseS, -0.034, 0));
   const noseLen = (gg.h + 0.004) - wheelR - 0.034;
-  const nStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.004, Math.max(0.04, noseLen), 8), mats.carbon);
-  nStrut.position.set(0, -noseLen * 0.5, 0);
-  const nWheel = makeWheel(wheelR * 0.85); nWheel.position.set(0, -noseLen, 0);
-  noseGearPivot.add(nStrut, nWheel);
+  if (spec.boomType === 'twin-fuselage') {
+    const bz = spec.fus.boomZ || 0.28;
+    noseGearPivot.position.copy(toB(gg.noseS, -0.034, 0));
+    for (const side of [1, -1]) {
+      const nStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.004, Math.max(0.04, noseLen), 8), mats.carbon);
+      nStrut.position.set(0, -noseLen * 0.5, side * bz);
+      const nWheel = makeWheel(wheelR * 0.85); nWheel.position.set(0, -noseLen, side * bz);
+      noseGearPivot.add(nStrut, nWheel);
+    }
+  } else {
+    noseGearPivot.position.copy(toB(gg.noseS, -0.034, 0));
+    const nStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.0034, 0.004, Math.max(0.04, noseLen), 8), mats.carbon);
+    nStrut.position.set(0, -noseLen * 0.5, 0);
+    const nWheel = makeWheel(wheelR * 0.85); nWheel.position.set(0, -noseLen, 0);
+    noseGearPivot.add(nStrut, nWheel);
+  }
   airframe.add(noseGearPivot);
 
   const payloadMesh = new THREE.Group();
@@ -916,10 +1038,18 @@ export function buildAircraftMesh(model) {
   function updateVisuals(simState, dt, isNight = false) {
     const info = simState.info;
     const ctrl = info.ctrl || { pitch: 0, roll: 0, yaw: 0, thr: 0, flap: 0 };
-    const fwdActive = simState.vtolBlend > 0.7 ? 0 : ctrl.thr;
-    const rpm = (simState.vtolBlend > 0.7 ? 4 : 24) + fwdActive * 270 + Math.min(info.V || 0, 28) * 3;
+    const fwdActive = (simState.vtolBlend > 0.7 && !spec.vtol?.isTiltRotor) ? 0 : Math.max(ctrl.thr, spec.vtol?.isTiltRotor ? (simState.vtolThr || 0) : 0);
+    const rpm = (fwdActive < 0.02 && (info.V || 0) < 2 ? 0 : (spec.isEdfJet ? 45 : 18)) + fwdActive * (spec.isEdfJet ? 440 : 270) + Math.min(info.V || 0, 28) * 2.5;
     for (const p of propGroups) p.pg.rotation.x += dt * rpm * p.spinSign;
-    mats.propBlur.opacity = Math.min(0.25, Math.max(0, (fwdActive - 0.12) * 0.30));
+    mats.propBlur.opacity = Math.min(0.26, Math.max(0, (fwdActive - 0.10) * 0.30));
+
+    if (tiltPods.length) {
+      const ang = simState.tiltAngle || 0;
+      for (const tp of tiltPods) tp.rotation.z = ang;
+    }
+    if (edfGlowMat) {
+      edfGlowMat.opacity = Math.max(0, (ctrl.thr - 0.15) * 0.52);
+    }
 
     // VTOL 4 dikey rotor animasyonu (hover'da hızlı, sabit kanat seyirde rüzgâra park!)
     if (vtolRotors.length) {
