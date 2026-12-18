@@ -1,8 +1,9 @@
-// TEKNOFEST 6-DOF Şerit Teorisi Uçuş Fiziği Motoru v3.0 ULTRA GERÇEKÇİ
-// 17 Mimari (Cranked-Delta, Prandtl Box-Wing, Twin-Fuselage, QuadPlane VTOL, 90° Tilt-Rotor, 70mm EDF Jet),
-// motor devir ataleti (spool), gaz kesilince gerçek pervane rüzgâr frenlemesi (windmilling drag),
-// iniş takımı sürüklemesi, derin stall/spin, yapısal G-limiti, göl suyu teması, 3-kademe Flap,
-// canlı LiPo voltaj/akım, termikler ve Tam Otonom AUTO/RTL otopilot.
+// TEKNOFEST Gerçekçi 6-DOF Şerit Teorisi Uçuş & Pist Fiziği Motoru v4.0
+// - Otomatik doğal seyir dekalaj kalibrasyonu (elev ≈ 0 @ Vcruise: gaz kesince ASLA yukarı sıçramaz,
+//   anında hız kaybeder, burun eğip süzülerek alçalır ve hız düşerse gerçek stall/spinle düşer!)
+// - Kütleye göre kritik sönümlü (ζ = 0.88) zıplamayan üç tekerlekli iniş takımı + statik park sürtünmesi
+// - Gerçekçi motor spool-up/down ataleti, pervane rüzgâr frenlemesi (windmilling drag), 3-kademe Flap,
+//   canlı LiPo güç/voltaj, termikler, G-limiti, göl suyu teması ve isteğe bağlı FBWA/AUTO/RTL.
 
 import { AIRCRAFT_CATALOG } from './catalog.js';
 
@@ -15,87 +16,39 @@ export function wingStation(t, spec) {
   const type = spec.wingType;
   let sLE, chord, y, twist;
 
-  if (type === 'blended') {
-    if (t < 0.16) {
-      const u = t / 0.16;
-      const e = u * u * (3 - 2 * u);
-      sLE = w.rootS + 0.08 * e;
-      chord = w.rootC + (w.midC - w.rootC) * e;
-      y = w.rootY + 0.008 * e;
-      twist = w.incRoot;
-    } else {
-      const u = (t - 0.16) / 0.84;
-      sLE = w.rootS + 0.08 + 0.035 * u + (w.sweepTip - 0.035) * Math.pow(u, 2.35);
-      chord = w.midC + (w.tipC - w.midC) * Math.pow(u, 1.35);
-      y = w.rootY + 0.008 + Math.tan(w.dihedral) * (w.halfSpan * 0.84) * Math.pow(u, 1.12);
-      twist = w.incRoot + w.washout * Math.pow(u, 1.4);
-    }
-  } else if (type === 'cranked-delta') {
-    // Kırık Delta (F-16XL / Kızılelma): içte çok keskin LERX süpürme, dışta çevik savaşçı panel
-    const brk = 0.36;
-    if (t <= brk) {
-      const u = t / brk;
-      sLE = w.rootS + (w.sweepTip * 0.62) * u;
-      chord = w.rootC + (w.midC - w.rootC) * u;
-      y = w.rootY + Math.tan(w.dihedral) * z;
-      twist = w.incRoot;
-    } else {
-      const u = (t - brk) / (1 - brk);
-      sLE = w.rootS + (w.sweepTip * 0.62) + (w.sweepTip * 0.38) * u;
-      chord = w.midC + (w.tipC - w.midC) * u;
-      y = w.rootY + Math.tan(w.dihedral) * z;
-      twist = w.incRoot + w.washout * u;
-    }
-  } else if (type === 'polyhedral') {
+  if (type === 'polyhedral') {
     const breakT = 0.48;
     const yBreak = w.rootY + Math.tan(w.dihedral) * (w.halfSpan * breakT);
     if (t <= breakT) {
       const u = t / breakT;
-      sLE = w.rootS + 0.015 * u;
+      sLE = w.rootS + 0.012 * u;
       chord = w.rootC + (w.midC - w.rootC) * u;
       y = w.rootY + Math.tan(w.dihedral) * z;
       twist = w.incRoot;
     } else {
       const u = (t - breakT) / (1 - breakT);
-      sLE = w.rootS + 0.015 + w.sweepTip * u;
+      sLE = w.rootS + 0.012 + w.sweepTip * u;
       chord = w.midC + (w.tipC - w.midC) * u;
       y = yBreak + Math.tan(w.outerDihedral) * (z - w.halfSpan * breakT);
-      twist = w.incRoot + w.washout * u;
-    }
-  } else if (type === 'gull') {
-    const breakT = 0.28;
-    const zBreak = w.halfSpan * breakT;
-    const yBreak = w.rootY + Math.tan(w.dihedral) * zBreak;
-    if (t <= breakT) {
-      const u = t / breakT;
-      sLE = w.rootS + 0.01 * u;
-      chord = w.rootC + (w.midC - w.rootC) * u;
-      y = w.rootY + Math.tan(w.dihedral) * z;
-      twist = w.incRoot;
-    } else {
-      const u = (t - breakT) / (1 - breakT);
-      sLE = w.rootS + 0.01 + w.sweepTip * u;
-      chord = w.midC + (w.tipC - w.midC) * u;
-      y = yBreak + Math.tan(w.outerDihedral) * (z - zBreak);
       twist = w.incRoot + w.washout * u;
     }
   } else if (type === 'flying-wing') {
     if (t < 0.22) {
       const u = t / 0.22;
       const e = u * u * (3 - 2 * u);
-      sLE = w.rootS + 0.08 * e;
+      sLE = w.rootS + 0.075 * e;
       chord = w.rootC + (w.midC - w.rootC) * e;
       y = w.rootY;
       twist = w.incRoot;
     } else {
       const u = (t - 0.22) / 0.78;
-      sLE = w.rootS + 0.08 + (w.sweepTip - 0.08) * u;
+      sLE = w.rootS + 0.075 + (w.sweepTip - 0.075) * u;
       chord = w.midC + (w.tipC - w.midC) * u;
       y = w.rootY + Math.tan(w.dihedral) * (z - w.halfSpan * 0.22);
       twist = w.incRoot + w.washout * Math.pow(u, 1.15);
     }
   } else {
-    // tapered / forward-swept / swept-aft / high-wing / box-wing alt kanat
+    // tapered / high-wing
     sLE = w.rootS + w.sweepTip * t;
     chord = t < 0.4
       ? w.rootC + (w.midC - w.rootC) * (t / 0.4)
@@ -152,8 +105,8 @@ export function euler(q) {
   };
 }
 
-/* ---------------- ŞERİT OLUŞTURUCU (TÜM 17 MİMARİ + FLAP) ---------------- */
-export function buildStrips(spec) {
+/* ---------------- ŞERİT OLUŞTURUCU ---------------- */
+export function buildStrips(spec, tailIncOverride = null) {
   const out = [];
   const w = spec.wing;
   const isBWB = spec.tailType === 'tailless';
@@ -162,9 +115,9 @@ export function buildStrips(spec) {
   const foil = w.foil || [0.022, 0.40, 0.11];
   const camber = foil[0];
   const thick = foil[2];
-  const a0Eff = isBWB ? w.a0 : -camber * 92 * DEG;
-  const clmaxEff = clamp((isBWB ? 1.08 : 1.16) + camber * 10.5 + (thick - 0.10) * 1.1, 0.95, 1.68);
-  const cd0Eff = clamp(0.0072 + thick * 0.026 + camber * 0.04, 0.008, 0.017);
+  const a0Eff = isBWB ? w.a0 : -camber * 90 * DEG;
+  const clmaxEff = clamp((isBWB ? 1.08 : 1.15) + camber * 10.5 + (thick - 0.10) * 1.1, 0.95, 1.68);
+  const cd0Eff = clamp(0.0078 + thick * 0.026 + camber * 0.045, 0.0085, 0.0175);
 
   let rawArea = 0;
   for (let i = 0; i < w.n; i++) {
@@ -186,7 +139,7 @@ export function buildStrips(spec) {
       out.push({
         kind: 'wing', side, tm, s: pm.sLE + 0.25 * c, sLE: pm.sLE, y: pm.y, z: side * pm.z,
         c, A: c * dL, n, t: [1, 0, 0],
-        a: aEff, inc: pm.twist, a0: a0Eff, cd0: cd0Eff, ar: arEff, e: w.e ?? 0.92, as: clmaxEff / aEff,
+        a: aEff, inc: pm.twist, a0: a0Eff, cd0: cd0Eff, ar: arEff, e: w.e ?? 0.90, as: clmaxEff / aEff,
         kp: isBWB && tm > 0.34 ? -1.0 : 0,
         kr: tm > (isBWB ? 0.34 : 0.44) ? -side : 0,
         kf: hasFlaps && tm >= 0.12 && tm <= 0.44 ? 1 : 0,
@@ -195,7 +148,7 @@ export function buildStrips(spec) {
     }
   }
 
-  // 2) Winglet / Uç dikey kuyruk şeritleri
+  // 2) Winglet / Uç dikey stabilizatör
   const wl = spec.winglet;
   if (wl && wl.h > 0.01) {
     const tip = wingStation(1.0, spec);
@@ -210,10 +163,11 @@ export function buildStrips(spec) {
     }
   }
 
-  // 3) Kuyruk / Kanard / Box-Wing Üst Kanat şeritleri
+  // 3) Kuyruk şeritleri
   const tl = spec.tail;
   if (tl) {
     const tt = spec.tailType;
+    const tInc = tailIncOverride !== null ? tailIncOverride : tl.inc;
     if (tt === 'vtail' || tt === 'inv-vtail') {
       const cd = Math.cos(tl.dihedral), sd = Math.sin(tl.dihedral);
       const sgn = Math.sign(tl.dihedral) || 1;
@@ -228,52 +182,11 @@ export function buildStrips(spec) {
           const z = side * tl.halfSpan * cd * tm;
           out.push({
             kind: 'tail', side, tm, s: sLE + 0.25 * c, sLE, y, z, c, A: c * dL, n, t: [1, 0, 0],
-            a: tl.a, inc: tl.inc, a0: 0, cd0: 0.0085, ar: tl.ar, e: 0.88, as: 0.24,
+            a: tl.a, inc: tInc, a0: 0, cd0: 0.0088, ar: tl.ar, e: 0.88, as: 0.24,
             kp: -1, kr: 0, kf: 0, ky: side * sgn, down: true,
           });
         }
       }
-    } else if (tt === 'canard') {
-      for (const side of [1, -1]) {
-        const dL = tl.halfSpan / tl.n;
-        for (let i = 0; i < tl.n; i++) {
-          const tm = (i + 0.5) / tl.n;
-          const c = tl.rootC + (tl.tipC - tl.rootC) * tm;
-          const sLE = tl.rootS + (tl.tipS - tl.rootS) * tm;
-          out.push({
-            kind: 'tail', side, tm, s: sLE + 0.25 * c, sLE, y: tl.rootY, z: side * tl.halfSpan * tm,
-            c, A: c * dL, n: [0, 1, 0], t: [1, 0, 0],
-            a: tl.a, inc: tl.inc, a0: -0.02, cd0: 0.0085, ar: tl.ar, e: 0.90, as: 0.21,
-            kp: 1.0, kr: 0, kf: 0, ky: 0, down: false,
-          });
-        }
-      }
-    } else if (tt === 'box-wing') {
-      // Prandtl Kutu-Kanat arka-üst taşıyıcı kanat + dikey kuyruk!
-      const tipBot = wingStation(1.0, spec);
-      const yTipTop = tipBot.y + (w.boxHeight || 0.24);
-      for (const side of [1, -1]) {
-        const dL = w.halfSpan / tl.n;
-        for (let i = 0; i < tl.n; i++) {
-          const tm = (i + 0.5) / tl.n;
-          const c = tl.rootC + (tl.tipC - tl.rootC) * tm;
-          const sLE = tl.rootS + (tipBot.sLE - tl.rootS) * tm;
-          const y = tl.rootY + (yTipTop - tl.rootY) * tm;
-          out.push({
-            kind: 'tail', side, tm, s: sLE + 0.25 * c, sLE, y, z: side * w.halfSpan * tm,
-            c, A: c * dL, n: [0, 1, 0], t: [1, 0, 0],
-            a: tl.a, inc: tl.inc, a0: -0.015, cd0: 0.0082, ar: tl.ar, e: 1.08, as: 0.25,
-            kp: tm < 0.55 ? -1.0 : -0.35, kr: tm > 0.55 ? -side * 0.4 : 0, kf: 0, ky: 0, down: false,
-          });
-        }
-      }
-      out.push({
-        kind: 'fin', side: 1,
-        s: tl.finS + 0.28 * tl.finC, y: (spec.fus.yTail || 0.02) + tl.finH * 0.5, z: 0,
-        c: tl.finC, A: tl.finC * tl.finH, n: [0, 0, 1], t: [1, 0, 0],
-        a: 3.5, inc: 0, a0: 0, cd0: 0.009, ar: 2.4, e: 0.85, as: 0.28,
-        kp: 0, kr: 0, kf: 0, ky: -1, down: false,
-      });
     } else {
       for (const side of [1, -1]) {
         const dL = tl.halfSpan / tl.n;
@@ -284,7 +197,7 @@ export function buildStrips(spec) {
           out.push({
             kind: 'tail', side, tm, s: sLE + 0.25 * c, sLE, y: tl.rootY, z: side * tl.halfSpan * tm,
             c, A: c * dL, n: [0, 1, 0], t: [1, 0, 0],
-            a: tl.a, inc: tl.inc, a0: 0, cd0: 0.0085, ar: tl.ar, e: 0.88, as: 0.25,
+            a: tl.a, inc: tInc, a0: 0, cd0: 0.0088, ar: tl.ar, e: 0.88, as: 0.25,
             kp: -1, kr: 0, kf: 0, ky: 0, down: tt !== 'ttail' && tt !== 'utail',
           });
         }
@@ -341,10 +254,11 @@ export function massProps(battS, spec, strips, hasPayload = true) {
     Iyy += p.m * (x * x + z * z);
     Izz += p.m * (x * x + y * y);
   }
-  return { M, cgS, cgY, I: [Ixx * 1.12 + 0.003, Iyy * 1.12 + 0.005, Izz * 1.12 + 0.003] };
+  // Gerçekçi gövde/kanat dönme ataleti (oyuncak gibi aşırı hassas çırpınmayı önler!)
+  return { M, cgS, cgY, I: [Ixx * 1.25 + 0.008, Iyy * 1.25 + 0.012, Izz * 1.25 + 0.008] };
 }
 
-/* ---------------- AERODİNAMİK (FLAP + İNİŞ TAKIMI DİRENCİ + YER ETKİSİ) ---------------- */
+/* ---------------- AERODİNAMİK ---------------- */
 export function aeroForces(model, vb, wb, ctrl, alt = 50) {
   const { strips, spec } = model;
   let F = [0, 0, 0], T = [0, 0, 0];
@@ -356,8 +270,9 @@ export function aeroForces(model, vb, wb, ctrl, alt = 50) {
   const hOverB = Math.max(0.08, alt / bSpan);
   const geFactor = alt < bSpan ? (16 * hOverB) ** 2 / (1 + (16 * hOverB) ** 2) : 1.0;
 
-  const maxDefl = 22 * DEG;
-  const tau = spec.tailType === 'tailless' ? 0.45 : 0.52;
+  // Gerçek RC servo sapma açısı (±18° — akıcı, ağırbaşlı, gerçekçi kontrol hissi)
+  const maxDefl = 18 * DEG;
+  const tau = spec.tailType === 'tailless' ? 0.44 : 0.48;
   const flapAmt = clamp(ctrl.flap || 0, 0, 1);
   const order = model.order;
   let eps = 0;
@@ -371,17 +286,17 @@ export function aeroForces(model, vb, wb, ctrl, alt = 50) {
     const V2 = vt * vt + vn * vn;
     if (V2 < 1e-4) { stripLoads.push({ st, L: 0, D: 0, sig: 0 }); continue; }
     const V = Math.sqrt(V2);
-    const mix = clamp(ctrl.pitch * st.kp + ctrl.roll * st.kr + ctrl.yaw * st.ky, -1.15, 1.15);
+    const mix = clamp(ctrl.pitch * st.kp + ctrl.roll * st.kr + ctrl.yaw * st.ky, -1.1, 1.1);
     const delta = maxDefl * mix;
     const flp = st.kf ? flapAmt : 0;
     const asEff = Math.max(0.14, st.as - flp * 0.022);
     const ae = wrap(Math.atan2(-vn, vt) + st.inc - (st.down ? eps : 0) - st.a0 + tau * delta);
     const sig = 1 / (1 + Math.exp(-(Math.abs(ae) - asEff) / 0.032));
-    const CL = (1 - sig) * (st.a * ae + flp * 0.82) + sig * (1.08 + flp * 0.34) * Math.sin(2 * ae);
+    const CL = (1 - sig) * (st.a * ae + flp * 0.80) + sig * (1.06 + flp * 0.32) * Math.sin(2 * ae);
     const kInd = (st.kind === 'wing' ? geFactor : 1.0) / (Math.PI * (st.e ?? 0.9) * st.ar);
-    const aileronDrag = st.kr !== 0 ? Math.max(0, delta * 0.042) : 0;
-    const flapDrag = flp > 0 ? (0.020 * flp + 0.058 * flp * flp) : 0;
-    const CD = st.cd0 + (1 - sig) * CL * CL * kInd + sig * 1.42 * Math.sin(ae) ** 2 + 0.018 * delta * delta + aileronDrag + flapDrag;
+    const aileronDrag = st.kr !== 0 ? Math.max(0, delta * 0.044) : 0;
+    const flapDrag = flp > 0 ? (0.022 * flp + 0.062 * flp * flp) : 0;
+    const CD = st.cd0 + (1 - sig) * CL * CL * kInd + sig * 1.45 * Math.sin(ae) ** 2 + 0.018 * delta * delta + aileronDrag + flapDrag;
     const u = [-(vt * st.t[0] + vn * st.n[0]) / V, -(vt * st.t[1] + vn * st.n[1]) / V, -(vt * st.t[2] + vn * st.n[2]) / V];
     const nu = dot(st.n, u);
     const Lh = norm(sub(st.n, mul(u, nu)));
@@ -401,13 +316,13 @@ export function aeroForces(model, vb, wb, ctrl, alt = 50) {
     stripLoads.push({ st, L: Lmag, D: Dmag, sig });
   }
 
-  // Gerçekçi gövde + sabit iniş takımı parazit sürüklemesi + yan kayma direnci
+  // Gövde + sabit iniş takımı gerçekçi sürüklemesi + doğal aerodinamik açısal sönümleme
   const V = len(vb);
-  const gearCdA = 0.0024;
+  const gearCdA = 0.0026;
   const fd = [
     -0.5 * RHO * V * vb[0] * (spec.fusCdA + gearCdA),
-    -0.5 * RHO * V * vb[1] * (spec.fusCdAside * 1.15),
-    -0.5 * RHO * V * vb[2] * (spec.fusCdAside * 1.15),
+    -0.5 * RHO * V * vb[1] * (spec.fusCdAside * 1.25),
+    -0.5 * RHO * V * vb[2] * (spec.fusCdAside * 1.25),
   ];
   F = add(F, fd);
   T = add(T, cross(model.rFus, fd));
@@ -415,58 +330,76 @@ export function aeroForces(model, vb, wb, ctrl, alt = 50) {
   return { F, T, stall: maxStall, eps, totalLift, totalDrag, stripLoads };
 }
 
-/* ---------------- İTKİ & GAZ KESİLİNCE GERÇEK PERVANE FRENLEMESİ (WİNDMİLLİNG) ---------------- */
+/* ---------------- İTKİ & GAZ KESİLİNCE GERÇEK PERVANE FRENLEMESİ ---------------- */
 export function thrust(model, vb, thr, includePropBrake = false) {
   const p = model.spec.prop;
   const vFwd = Math.max(0, vb[0]);
   const posT = Math.max(0, p.Tstatic * thr * (1 - vFwd / p.Vpitch));
-  if (!includePropBrake || vFwd < 2.5) return posT;
-  // Gaz kesildiğinde dönen/rölanti pervanenin gerçek hava frenlemesi (windmilling drag)!
-  const nProps = (model.spec.propLayout === 'twin' || model.spec.propLayout === 'tilt-rotor') ? 2 : 1;
-  const discA = nProps * Math.PI * (p.D * 0.5) ** 2;
-  const brakeCoef = model.spec.isEdfJet ? 0.35 : 0.16;
-  const idleFactor = Math.pow(clamp(1 - thr * 2.2, 0, 1), 1.3);
-  const windDrag = -brakeCoef * 0.5 * RHO * discA * vFwd * vFwd * idleFactor;
+  if (!includePropBrake || vFwd < 2.2) return posT;
+  const discA = Math.PI * (p.D * 0.5) ** 2;
+  const idleFactor = Math.pow(clamp(1 - thr * 2.2, 0, 1), 1.25);
+  // Gaz 0'da pervane rüzgâr freni (uçak gerçekten hız kesip süzülüşe geçer)
+  const windDrag = -0.19 * 0.5 * RHO * discA * vFwd * vFwd * idleFactor;
   return posT + windDrag;
 }
 
-/* ---------------- MODEL KURULUMU ---------------- */
+/* ---------------- MODEL KURULUMU + OTOMATİK DOĞAL SEYİR DEKALAJI ---------------- */
 export function makeModel(specOrId = AIRCRAFT_CATALOG[0], opts = {}) {
   const spec = typeof specOrId === 'string'
     ? (AIRCRAFT_CATALOG.find(a => a.id === specOrId) || AIRCRAFT_CATALOG[0])
     : specOrId;
 
-  const { strips, arEff } = buildStrips(spec);
   const targetSM = spec.targetSM ?? 0.14;
+  let { strips, arEff } = buildStrips(spec);
   const wings = strips.filter(s => s.kind === 'wing');
   const Sref = wings.reduce((a, s) => a + s.A, 0);
   const mac = wings.reduce((a, s) => a + s.c * s.c * s.A, 0) / Math.max(1e-4, wings.reduce((a, s) => a + s.c * s.A, 0));
 
-  const build = (battS, hasPayload = true) => {
-    const mp = massProps(battS, spec, strips, hasPayload);
-    strips.forEach(s => { s.r = [mp.cgS - s.s, s.y - mp.cgY, s.z]; });
-    const order = [...strips.keys()].sort((a, b) => (strips[a].kind === 'wing' ? 0 : 1) - (strips[b].kind === 'wing' ? 0 : 1));
+  const build = (battS, curStrips, hasPayload = true) => {
+    const mp = massProps(battS, spec, curStrips, hasPayload);
+    curStrips.forEach(s => { s.r = [mp.cgS - s.s, s.y - mp.cgY, s.z]; });
+    const order = [...curStrips.keys()].sort((a, b) => (curStrips[a].kind === 'wing' ? 0 : 1) - (curStrips[b].kind === 'wing' ? 0 : 1));
     return {
-      spec, g: spec, strips, mp, mac, Sref, span: spec.wing.halfSpan * 2, arEff,
+      spec, g: spec, strips: curStrips, mp, mac, Sref, span: spec.wing.halfSpan * 2, arEff,
       order, nWing: wings.length, battS, hasPayload,
       rFus: [mp.cgS - spec.fus.len * 0.45, -mp.cgY, 0],
       rProp: [mp.cgS - spec.prop.s, spec.prop.y - mp.cgY, 0],
     };
   };
 
+  // 1) Statik marjı sağlayan optimum batarya konumu
   let lo = 0.06, hi = Math.max(0.50, spec.fus.len - 0.08), m;
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    m = build(mid, true);
+    m = build(mid, strips, true);
     const sm = stability(m, spec.Vcruise).sm;
     if (sm > targetSM) lo = mid; else hi = mid;
   }
   const autoBattS = (lo + hi) / 2;
   const battOffset = opts.battOffset ?? (spec._battOffset || 0);
   const finalBattS = clamp(autoBattS + battOffset, 0.05, Math.max(0.52, spec.fus.len - 0.06));
-  m = build(finalBattS, true);
+
+  // 2) Doğal seyir dekalajı kalibrasyonu (kuyruklu uçaklarda elev ≈ 0 @ Vcruise!)
+  // Böylece gazı kesince uçak yukarı sıçramaz, doğal olarak yavaşlayıp süzülerek iner!
+  let tunedTailInc = spec.tail ? spec.tail.inc : 0;
+  if (spec.tail && battOffset === 0) {
+    let tLo = -9 * DEG, tHi = 5 * DEG;
+    for (let it = 0; it < 16; it++) {
+      const tMid = (tLo + tHi) * 0.5;
+      const stTry = buildStrips(spec, tMid).strips;
+      const mTry = build(finalBattS, stTry, true);
+      const trTry = trim(mTry, spec.Vcruise);
+      // elev > 0 ise burun yukarı çekecek kadar tail.inc fazla pozitif -> tHi = tMid
+      if (trTry.elev > 0) tHi = tMid; else tLo = tMid;
+    }
+    tunedTailInc = (tLo + tHi) * 0.5;
+    strips = buildStrips(spec, tunedTailInc).strips;
+  }
+
+  m = build(finalBattS, strips, true);
   m.autoBattS = autoBattS;
   m.battOffset = battOffset;
+  m.tunedTailInc = tunedTailInc;
   m.stab = stability(m, spec.Vcruise);
   m.trim = trim(m, spec.Vcruise);
   m.stall = stallSpeed(m, 0);
@@ -523,8 +456,7 @@ export function trim(m, V) {
   const Lf = r.F[1] * Math.cos(a) + r.F[0] * Math.sin(a);
   const p = m.spec.prop;
   const thr = T / Math.max(0.2, p.Tstatic * (1 - V / p.Vpitch));
-  const eta = m.spec.isEdfJet ? 0.42 : 0.56;
-  return { V, alpha: a, elev: e, T, thr, LD: Lf / Math.max(0.05, D), D, Pelec: Math.max(8, D * V / eta + 4.5) };
+  return { V, alpha: a, elev: e, T, thr, LD: Lf / Math.max(0.05, D), D, Pelec: Math.max(8, D * V / 0.56 + 4.5) };
 }
 
 function maxSpeed(m) {
@@ -577,7 +509,7 @@ export function computePolars(m) {
   for (let i = 0; i <= steps; i++) {
     const V = vStart + ((vEnd - vStart) * i) / steps;
     const tr = trim(m, V);
-    speedCurve.push({ V, kmh: V * 3.6, LD: clamp(tr.LD, 0, 35), Pelec: clamp(tr.Pelec, 5, 550), thr: clamp(tr.thr, 0, 1.2) });
+    speedCurve.push({ V, kmh: V * 3.6, LD: clamp(tr.LD, 0, 35), Pelec: clamp(tr.Pelec, 5, 450), thr: clamp(tr.thr, 0, 1.2) });
   }
   return { alphaCurve, speedCurve };
 }
@@ -585,10 +517,16 @@ export function computePolars(m) {
 /* ---------------- SİMÜLASYON ---------------- */
 export function createSim(m) {
   const gg = m.spec.gear;
+  // Kütleye göre kritik sönümlü (ζ = 0.88) zıplamayan gerçekçi süspansiyon!
+  const kMain = m.mp.M * 260;
+  const cMain = 2 * 0.88 * Math.sqrt(kMain * (m.mp.M * 0.40));
+  const kNose = m.mp.M * 190;
+  const cNose = 2 * 0.88 * Math.sqrt(kNose * (m.mp.M * 0.25));
+
   const gear = [
-    { r: [m.mp.cgS - gg.noseS, -(gg.h + 0.004) - m.mp.cgY, 0],        wheel: true, k: 700, c: 19, name: 'burun' },
-    { r: [-gg.mainOffset,      -gg.h - m.mp.cgY,            gg.mainZ], wheel: true, k: 880, c: 23, name: 'ana-sağ' },
-    { r: [-gg.mainOffset,      -gg.h - m.mp.cgY,           -gg.mainZ], wheel: true, k: 880, c: 23, name: 'ana-sol' },
+    { r: [m.mp.cgS - gg.noseS, -(gg.h + 0.002) - m.mp.cgY, 0],        wheel: true, k: kNose, c: cNose, name: 'burun' },
+    { r: [-gg.mainOffset,      -gg.h - m.mp.cgY,            gg.mainZ], wheel: true, k: kMain, c: cMain, name: 'ana-sağ' },
+    { r: [-gg.mainOffset,      -gg.h - m.mp.cgY,           -gg.mainZ], wheel: true, k: kMain, c: cMain, name: 'ana-sol' },
   ];
   const tip = wingStation(1.0, m.spec);
   const hard = [
@@ -606,11 +544,8 @@ export function createSim(m) {
     t: 0, crashed: false, onGround: false, wasOnGround: false,
     touchdownEvent: null, waterSplash: null,
     thr: 0, actualThr: 0, flap: 0,
-    vtolMode: m.spec.vtol ? 'hover' : 'cruise',
-    vtolBlend: m.spec.vtol ? 1 : 0,
-    vtolThr: 0, tiltAngle: m.spec.vtol?.isTiltRotor ? Math.PI / 2 : 0,
     payloadDropped: false, payload: null,
-    autoPhase: 'IDLE',
+    autoPhase: 'MANUEL',
     batt: { cells, mahCap, mahUsed: 0, pct: 100, volts: cells * 4.2, currentA: 0.4, powerW: 6.5, lowWarn: false, dead: false },
     info: { V: 0, Vgnd: 0, alt: 0, msl: 0, aoa: 0, beta: 0, stall: 0, T: 0, Gload: 1, overG: false, L: 0, D: 0, thermal: 0, ctrl: { pitch: 0, roll: 0, yaw: 0, thr: 0, flap: 0 } },
   };
@@ -624,7 +559,7 @@ export function createSim(m) {
     S.crashed = false; S.t = 0; S.w = [0, 0, 0]; overGTimer = 0;
     S.payloadDropped = false; S.payload = null;
     S.touchdownEvent = null; S.waterSplash = null;
-    S.flap = 0; S.autoPhase = 'IDLE';
+    S.flap = 0; S.autoPhase = 'MANUEL';
     resetBattery();
 
     if (mode === 'hava') {
@@ -632,44 +567,28 @@ export function createSim(m) {
       S.p = [-160, 42, 0];
       S.q = qFromEuler(0, tr.alpha, 0);
       S.v = [tr.V, 0, 0];
-      S.thr = 0; S.actualThr = 0; // Pilot gaz vermezse hemen süzülüp yavaşlayarak iner!
+      S.thr = 0; S.actualThr = 0; // Tam serbest başlangıç: gaz vermezsen hemen yavaşlar ve alçalır!
       S.onGround = S.wasOnGround = false;
-      S.vtolMode = 'cruise'; S.vtolBlend = 0; S.vtolThr = 0; S.tiltAngle = 0;
-    } else if (mode === 'vtolpad') {
-      const h = gg.h + 0.002 + m.mp.cgY;
-      S.p = [-116, h + 0.08, -16];
-      S.q = qFromEuler(0, 0, 0);
-      S.v = [0, 0, 0];
-      S.thr = 0; S.actualThr = 0;
-      S.onGround = S.wasOnGround = true;
-      S.vtolMode = m.spec.vtol ? 'hover' : 'cruise';
-      S.vtolBlend = m.spec.vtol ? 1 : 0; S.vtolThr = 0;
-      S.tiltAngle = m.spec.vtol?.isTiltRotor ? Math.PI / 2 : 0;
     } else if (mode === 'platform') {
       S.p = [-139.5, 2.9, -15];
       S.q = qFromEuler(0, 12 * DEG, 0);
       S.v = [16.5 * Math.cos(12 * DEG), 16.5 * Math.sin(12 * DEG), 0];
       S.thr = 0; S.actualThr = 0;
       S.onGround = S.wasOnGround = false;
-      S.vtolMode = 'cruise'; S.vtolBlend = 0; S.vtolThr = 0; S.tiltAngle = 0;
     } else {
-      const h = gg.h + 0.002 + m.mp.cgY;
+      // Statik çökme payı dahil tam piste oturmuş (sıfır zıplama!)
+      const staticSag = (m.mp.M * G) / (kNose + 2 * kMain);
+      const h = gg.h + m.mp.cgY - staticSag;
       S.p = [-140, h, 0];
-      S.q = qFromEuler(0, 0.5 * DEG, 0);
+      S.q = qFromEuler(0, 0, 0);
       S.v = [0, 0, 0];
       S.thr = 0; S.actualThr = 0;
       S.onGround = S.wasOnGround = true;
-      S.vtolMode = 'cruise'; S.vtolBlend = 0; S.vtolThr = 0; S.tiltAngle = 0;
     }
     S.info = {
-      V: len(S.v), Vgnd: len(S.v), alt: S.p[1], msl: S.p[1], aoa: 0, beta: 0, stall: 0,
+      V: len(S.v), Vgnd: len(S.v), alt: Math.max(0, S.p[1]), msl: S.p[1], aoa: 0, beta: 0, stall: 0,
       T: 0, Gload: 1, overG: false, L: 0, D: 0, thermal: 0, ctrl: { pitch: 0, roll: 0, yaw: 0, thr: S.thr, flap: 0 },
     };
-  }
-
-  function setVtolMode(targetMode) {
-    if (!m.spec.vtol) return;
-    S.vtolMode = targetMode;
   }
 
   function dropPayload() {
@@ -686,7 +605,7 @@ export function createSim(m) {
     const spd = windCfg.speed;
     const dir = windCfg.dir ?? 0.42;
     const turb = windCfg.turb ?? (spd * 0.24);
-    const altFactor = Math.min(1.0, 0.35 + Math.max(0, p[1]) / 25);
+    const altFactor = Math.min(1.0, 0.28 + Math.max(0, p[1]) / 28);
     const gx = turb * (0.6 * Math.sin(t * 0.9 + p[0] * 0.02) + 0.4 * Math.cos(t * 2.1 + p[2] * 0.03));
     const gy = turb * 0.45 * (0.55 * Math.sin(t * 1.4 + p[0] * 0.025) + 0.45 * Math.sin(t * 2.9 - p[2] * 0.02));
     const gz = turb * (0.6 * Math.cos(t * 1.1 - p[0] * 0.018) + 0.4 * Math.sin(t * 2.4 + p[2] * 0.028));
@@ -725,11 +644,27 @@ export function createSim(m) {
 
     if (S.crashed) return;
 
-    // Gerçekçi motor devir ataleti (Spool-Up / Spool-Down — EDF Jet daha ağır tepki verir!)
+    // Gerçekçi fırçasız motor devir ataleti (Spool-Up / Spool-Down)
     const targetThr = S.batt.dead ? 0 : clamp(ctrl.thr, 0, 1);
-    const spoolRate = m.spec.isEdfJet ? 2.1 : 4.8;
-    S.actualThr += (targetThr - S.actualThr) * Math.min(1, dt * spoolRate);
+    S.actualThr += (targetThr - S.actualThr) * Math.min(1, dt * 5.2);
     const effThr = S.actualThr;
+
+    // Pistte gaz kapalı ve duruyorken park kilidi -> kendi kendine ASLA kaymaz/gitmez!
+    if (S.onGround && targetThr < 0.03 && effThr < 0.03 && len(S.v) < 0.35) {
+      S.v = [0, 0, 0];
+      S.w = [0, 0, 0];
+      const gy0 = getGroundY(S.p[0], S.p[2]);
+      const staticSag = (m.mp.M * G) / (kNose + 2 * kMain);
+      S.p[1] = gy0 + gg.h + m.mp.cgY - staticSag;
+      S.t += dt;
+      S.info = {
+        V: len(wVec), Vgnd: 0, alt: 0, msl: S.p[1], aoa: 0, beta: 0, stall: 0,
+        T: 0, Gload: 1, overG: false, L: 0, D: 0, thermal: 0,
+        ctrl: { ...ctrl, thr: 0, flap: clamp(ctrl.flap ?? S.flap ?? 0, 0, 1) },
+        stripLoads: S.info.stripLoads, wind: totalAirVel,
+      };
+      return;
+    }
 
     const flapVal = m.spec.hasFlaps !== false && m.spec.tailType !== 'tailless' ? clamp(ctrl.flap ?? S.flap ?? 0, 0, 1) : 0;
     const gyNow = getGroundY(S.p[0], S.p[2]);
@@ -738,93 +673,30 @@ export function createSim(m) {
     const vb = qInvRot(S.q, vAirWorld);
     const aero = aeroForces(m, vb, S.w, { ...ctrl, flap: flapVal }, agl);
 
-    // VTOL QuadPlane & 90° Tilt-Rotor fiziği
-    let Fvtol = [0, 0, 0], Tvtol = [0, 0, 0];
-    let fwdThrEff = effThr;
-    S.vtolThr = 0;
+    const T = thrust(m, vb, effThr, true);
+    let Fb = add(aero.F, [T, 0, 0]);
+    let Tb = add(aero.T, cross(m.rProp, [T, 0, 0]));
 
-    if (m.spec.vtol) {
-      const vt = m.spec.vtol;
-      const Vair = len(vAirWorld);
-      if (S.vtolMode === 'hover') {
-        S.vtolBlend = clamp(S.vtolBlend + dt * 1.9, 0, 1);
-      } else if (S.vtolMode === 'transition') {
-        const frac = clamp(1 - (Vair - m.stall.Vs * 0.52) / (m.stall.Vs * 0.72), 0, 1);
-        S.vtolBlend = frac;
-        if (Vair > m.stall.Vs * 1.22 && agl > 5) { S.vtolMode = 'cruise'; S.vtolBlend = 0; }
-      } else {
-        S.vtolBlend = clamp(S.vtolBlend - dt * 2.2, 0, 1);
-      }
-      S.tiltAngle = vt.isTiltRotor ? S.vtolBlend * (Math.PI / 2) : 0;
-
-      if (S.vtolBlend > 0.01 && !S.batt.dead) {
-        const W = m.mp.M * G;
-        const e = euler(S.q);
-        let vertForce = 0;
-        if (S.vtolMode === 'hover') {
-          fwdThrEff = 0;
-          if (effThr < 0.04 && ctrl.vtolVy === undefined) {
-            // Gaz 0 iken dikey motorlar durur — havadaysan gerçek yerçekimiyle düşersin!
-            vertForce = 0;
-          } else if (S.onGround && effThr < 0.16 && ctrl.vtolVy === undefined) {
-            vertForce = effThr * 4 * W;
-          } else {
-            const targetVy = ctrl.vtolVy !== undefined ? ctrl.vtolVy : (effThr - 0.50) * 10.5;
-            const hoverComp = W / Math.max(0.55, Math.cos(e.roll) * Math.cos(e.pitch));
-            vertForce = clamp(hoverComp + (targetVy - S.v[1]) * m.mp.M * 2.4, 0, vt.totalHoverThrust);
-          }
-          const stabGain = (effThr > 0.05 || ctrl.vtolVy !== undefined) ? S.vtolBlend : 0;
-          const desRoll = clamp(ctrl.rawRoll ?? ctrl.roll, -1, 1) * 26 * DEG;
-          const desPitch = -clamp(ctrl.rawPitch ?? ctrl.pitch, -1, 1) * 26 * DEG;
-          const desYawRate = -clamp(ctrl.rawYaw ?? ctrl.yaw, -1, 1) * 1.6;
-          Tvtol = [
-            (3.2 * (desRoll - e.roll) - 0.85 * S.w[0]) * stabGain,
-            (1.6 * (desYawRate - S.w[1])) * stabGain,
-            (3.4 * (desPitch - e.pitch) - 0.90 * S.w[2]) * stabGain,
-          ];
-          const horizDrag = [-S.v[0] * 0.45 * m.mp.M * S.vtolBlend, 0, -S.v[2] * 0.45 * m.mp.M * S.vtolBlend];
-          Fvtol = add(Fvtol, qInvRot(S.q, horizDrag));
-        } else {
-          const needed = Math.max(0, W - Math.max(0, aero.totalLift) * 0.92);
-          vertForce = clamp(needed * 1.08 + (-S.v[1]) * m.mp.M * 1.4, 0, vt.totalHoverThrust) * S.vtolBlend;
-          Tvtol = [
-            (-1.6 * e.roll - 0.5 * S.w[0]) * S.vtolBlend,
-            (-0.7 * S.w[1]) * S.vtolBlend,
-            (2.0 * (4 * DEG - e.pitch) - 0.55 * S.w[2]) * S.vtolBlend,
-          ];
-        }
-        Fvtol = add(Fvtol, [0, vertForce, 0]);
-        S.vtolThr = clamp(vertForce / vt.totalHoverThrust, 0, 1);
-      }
-    }
-
-    // İleri itki + gaz kesilince gerçek pervane rüzgâr frenlemesi!
-    const T = thrust(m, vb, fwdThrEff, true);
-    let Fb = add(add(aero.F, [T, 0, 0]), Fvtol);
-    let Tb = add(add(aero.T, cross(m.rProp, [T, 0, 0])), Tvtol);
-
-    // Tek pervane torku & P-faktörü (çift motor, tilt-rotor ve EDF jette sıfır!)
-    const zeroTorque = m.spec.propLayout === 'twin' || m.spec.propLayout === 'tilt-rotor' || m.spec.isEdfJet;
-    if (!zeroTorque && T > 0.05 && S.vtolBlend < 0.5) {
+    // Doğal tek pervane tepki torku (gerçekçi, pistte kontrolsüz savurmayan dengeli katsayı)
+    if (T > 0.05) {
       const propDir = m.spec.propLayout === 'pusher' ? -1 : 1;
-      Tb = add(Tb, [-0.017 * T * propDir, 0.010 * T * (m.spec.propLayout === 'front' ? 1 : 0.25), 0]);
+      const rollTorque = -0.011 * T * propDir;
+      const pFactorYaw = S.onGround ? (0.0025 * T) : (0.006 * T * (m.spec.propLayout === 'front' ? 1 : 0.25));
+      Tb = add(Tb, [rollTorque, pFactorYaw, 0]);
     }
 
-    // Ultra Gerçekçi Derin Stall: Kanat düşmesi + burun dalışı + spin (vril) eşleşmesi!
-    if (aero.stall > 0.58 && !S.onGround && S.vtolBlend < 0.35) {
-      const sev = (aero.stall - 0.58) / 0.42;
-      const sideBias = Math.sign(vb[2] || Math.sin(S.t * 2.9 + m.mp.M * 7) || 1);
-      const wingDropRoll = sideBias * (0.38 + 0.45 * sev) * sev;
-      const stallPitchDown = -0.24 * sev; // Burun aşağı düşme eğilimi
-      const spinYaw = sideBias * 0.22 * sev * sev;
-      Tb = add(Tb, [wingDropRoll, spinYaw, stallPitchDown]);
+    // Gerçekçi Derin Stall: Kanat düşmesi + burun aşağı dalış + spin eşleşmesi!
+    if (aero.stall > 0.56 && !S.onGround) {
+      const sev = (aero.stall - 0.56) / 0.44;
+      const sideBias = Math.sign(vb[2] || Math.sin(S.t * 2.5 + m.mp.M * 7) || 1);
+      Tb = add(Tb, [sideBias * (0.35 + 0.42 * sev) * sev, sideBias * 0.20 * sev * sev, -0.26 * sev]);
     }
 
     let Fw = [0, -m.mp.M * G, 0];
     let onG = false;
     let impactVy = 0;
 
-    // Göl suyu teması kontrolü! (Göl: x=460, z=360, r=200, su y=-0.75)
+    // Göl suyu teması
     const lakeD = Math.hypot(S.p[0] - 460, S.p[2] - 360);
     if (lakeD < 200 && S.p[1] < -0.52) {
       S.crashed = 'Göle düştü (Su teması)';
@@ -845,20 +717,19 @@ export function createSim(m) {
         const lat = [-fwd[2], 0, fwd[0]];
         const vf = vp[0] * fwd[0] + vp[2] * fwd[2];
         const vl = vp[0] * lat[0] + vp[2] * lat[2];
-        // Çim/toprak zeminde (pist dışı) yuvarlanma direnci daha yüksek!
         const onAsphalt = Math.abs(S.p[2]) < 12 && Math.abs(S.p[0]) < 182;
-        const rollCoef = ctrl.brake ? 0.68 : (S.vtolBlend > 0.5 ? 0.45 : (onAsphalt ? 0.036 : 0.14));
-        const Ff = -Math.sign(vf) * Math.min(rollCoef * N, 7.0 * Math.abs(vf));
-        const Fl = -Math.sign(vl) * Math.min(0.95 * N, 14 * Math.abs(vl));
+        const rollCoef = ctrl.brake ? 0.68 : (onAsphalt ? 0.042 : 0.16);
+        const Ff = -Math.sign(vf) * Math.min(rollCoef * N, 8.0 * Math.abs(vf));
+        const Fl = -Math.sign(vl) * Math.min(1.05 * N, 16 * Math.abs(vl));
         let steer = [0, 0, 0];
-        if (gp.name === 'burun' && S.vtolBlend < 0.5) {
-          const sv = -ctrl.yaw * 0.44 * Math.min(1, Math.abs(vf) / 2.2) * N;
+        if (gp.name === 'burun') {
+          const sv = -ctrl.yaw * 0.42 * Math.min(1, Math.abs(vf) / 2.2) * N;
           steer = mul(lat, -sv);
         }
         const f = add(add([0, N, 0], add(mul(fwd, Ff), mul(lat, Fl))), steer);
         Fw = add(Fw, f);
         Tb = add(Tb, cross(gp.r, qInvRot(S.q, f)));
-        if (-vp[1] > 4.6) S.crashed = 'Sert iniş (' + (-vp[1]).toFixed(1) + ' m/s)';
+        if (-vp[1] > 4.5) S.crashed = 'Sert iniş (' + (-vp[1]).toFixed(1) + ' m/s)';
       }
     }
     for (const hr of hard) {
@@ -870,7 +741,7 @@ export function createSim(m) {
         if (len(vp) > 3.0) {
           S.crashed = 'Arazi / gövde teması';
         } else {
-          const N = 600 * (gy - pw[1]) - 18 * vp[1];
+          const N = 420 * (gy - pw[1]) - 22 * vp[1];
           const f = [-vp[0] * 2, Math.max(0, N), -vp[2] * 2];
           Fw = add(Fw, f);
           Tb = add(Tb, cross(r, qInvRot(S.q, f)));
@@ -878,7 +749,7 @@ export function createSim(m) {
       }
     }
 
-    if (onG && !S.wasOnGround && len(S.v) > 3.8) {
+    if (onG && !S.wasOnGround && len(S.v) > 3.5) {
       S.touchdownEvent = { pos: S.p.slice(), speed: len(S.v), vy: impactVy };
     }
     S.wasOnGround = S.onGround;
@@ -898,20 +769,18 @@ export function createSim(m) {
     S.q = S.q.map(v => v / ql);
     S.t += dt;
 
-    // Yapısal G-Limiti kontrolü (+9.5G / -5.5G aşırı yükleme!)
+    // Yapısal G-Limiti (+9.5G / -5.5G)
     const Gload = Fb[1] / (m.mp.M * G);
-    const overG = !S.onGround && (Gload > 6.8 || Gload < -3.8);
-    if (!S.onGround && (Gload > 9.8 || Gload < -5.8)) {
+    const overG = !S.onGround && (Gload > 6.5 || Gload < -3.5);
+    if (!S.onGround && (Gload > 9.5 || Gload < -5.5)) {
       overGTimer += dt;
       if (overGTimer > 0.28) S.crashed = 'Aşırı G yapısal kanat kırımı (' + Gload.toFixed(1) + 'G)';
     } else overGTimer = Math.max(0, overGTimer - dt * 2);
 
-    // Canlı LiPo tüketimi & voltaj sag'i
+    // Canlı LiPo batarya tüketimi & voltaj sag'i
     const Tpos = Math.max(0, T);
-    const eta = m.spec.isEdfJet ? 0.42 : 0.58;
-    const pFwd = Tpos > 0 ? (Tpos * Math.max(len(vAirWorld), 9.0)) / eta + 14 * fwdThrEff * fwdThrEff : 0;
-    const pVtol = (m.spec.vtol && S.vtolThr > 0.01) ? (m.spec.vtol.hoverPowerW * Math.pow(S.vtolThr, 1.45)) : 0;
-    const powerW = 6.5 + pFwd + pVtol;
+    const pFwd = Tpos > 0 ? (Tpos * Math.max(len(vAirWorld), 9.0)) / 0.58 + 14 * effThr * effThr : 0;
+    const powerW = 6.5 + pFwd;
     const voc = cells * (3.50 + 0.70 * Math.pow(S.batt.pct / 100, 0.72));
     const currentA = powerW / Math.max(cells * 3.1, voc);
     const rInt = cells * 0.011;
@@ -928,35 +797,33 @@ export function createSim(m) {
     S.info = {
       V: len(vAirWorld), Vgnd: len(S.v), alt: Math.max(0, S.p[1] - getGroundY(S.p[0], S.p[2])), msl: S.p[1],
       aoa: a, beta: Math.atan2(vb[2], vb[0]),
-      stall: S.vtolBlend > 0.45 ? 0 : aero.stall, T, Gload, overG, L: aero.totalLift, D: aero.totalDrag,
+      stall: aero.stall, T, Gload, overG, L: aero.totalLift, D: aero.totalDrag,
       thermal: thermalVy,
       ctrl: { ...ctrl, thr: effThr, flap: flapVal },
       stripLoads: aero.stripLoads, wind: totalAirVel,
     };
   }
 
-  /* ---------------- FBWA YARDIMLI MOD ---------------- */
+  /* ---------------- İSTEĞE BAĞLI FBWA / AUTO / RTL (VARSAYILAN KAPALI!) ---------------- */
   function fbwa(inp) {
     const e = euler(S.q);
     const tr = m.trim;
     const V = Math.max(10, len(S.v));
     const qScale = clamp((m.spec.Vcruise / V) ** 1.3, 0.35, 1.25);
-    const phiC = inp.roll * 56 * DEG;
-    const thC = tr.alpha + inp.pitch * 28 * DEG;
-    const roll = clamp((2.2 * (phiC - e.roll) - 0.36 * S.w[0]) * qScale, -1, 1);
+    const phiC = inp.roll * 52 * DEG;
+    const thC = tr.alpha + inp.pitch * 26 * DEG;
+    const roll = clamp((2.2 * (phiC - e.roll) - 0.38 * S.w[0]) * qScale, -1, 1);
     const turnLift = 0.24 * (1 / Math.max(0.42, Math.cos(e.roll)) - 1);
-    const pitch = clamp(tr.elev + (2.5 * (thC - e.pitch) - 0.42 * S.w[2] + turnLift) * qScale, -1, 1);
+    const pitch = clamp(tr.elev + (2.5 * (thC - e.pitch) - 0.44 * S.w[2] + turnLift) * qScale, -1, 1);
     const yawCoord = S.onGround ? 0 : Math.sin(e.roll) * 0.14;
     const yaw = clamp(inp.yaw + yawCoord + 0.38 * S.w[1], -1, 1);
     return { pitch, roll, yaw };
   }
 
-  /* ---------------- TAM OTONOM TEKNOFEST OTOPİLOTU (AUTO / RTL) ---------------- */
-  function flyToPoint(tx, ty, tz, targetSpd, maxBankDeg = 38, flapCmd = 0) {
+  function flyToPoint(tx, ty, tz, targetSpd, maxBankDeg = 36, flapCmd = 0) {
     const e = euler(S.q);
     const tr = m.trim;
     const dx = tx - S.p[0], dz = tz - S.p[2];
-    const distH = Math.hypot(dx, dz);
     const desiredHdg = Math.atan2(-dz, dx);
     const hdgErr = wrap(desiredHdg - e.heading);
 
@@ -970,115 +837,66 @@ export function createSim(m) {
     const turnLift = 0.26 * (1 / Math.max(0.42, Math.cos(e.roll)) - 1);
     const pitch = clamp(tr.elev + (2.8 * (desiredPitch - e.pitch) - 0.45 * S.w[2] + turnLift) * qScale, -1, 1);
     const yaw = clamp(Math.sin(e.roll) * 0.16 + 0.42 * S.w[1], -1, 1);
-
-    const spdErr = targetSpd - V;
-    const thr = clamp(tr.thr + spdErr * 0.085 + altErr * 0.012, 0.08, 1.0);
-    return { pitch, roll, yaw, thr, flap: flapCmd, brake: false, distH, hdgErr };
+    const thr = clamp(tr.thr + (targetSpd - V) * 0.085 + altErr * 0.012, 0.08, 1.0);
+    return { pitch, roll, yaw, thr, flap: flapCmd, brake: false };
   }
 
   function computeAutoPilot(mode, ctx) {
     const e = euler(S.q);
     const V = S.info.V || len(S.v);
-
-    if (mode === 'auto' && m.spec.vtol && S.vtolMode !== 'cruise' && !ctx.wantLand) {
-      if (S.info.alt < 18) {
-        S.autoPhase = 'VTOL DİKEY KALKIŞ';
-        S.vtolMode = 'hover';
-        return { pitch: 0, roll: 0, yaw: 0, rawPitch: 0, rawRoll: 0, rawYaw: 0, thr: 0.72, vtolVy: 3.4, flap: 0, brake: false };
-      } else {
-        S.autoPhase = 'VTOL → SABİT KANAT GEÇİŞ';
-        S.vtolMode = 'transition';
-        return { pitch: 0, roll: 0, yaw: 0, thr: 0.92, flap: 0, brake: false };
-      }
-    }
-
     if (mode === 'auto' && S.onGround && !ctx.wasAirborne) {
       S.autoPhase = 'OTONOM PİST KALKIŞI';
       const vr = m.stall.Vs * 1.18;
       const yawKeep = clamp((0 - S.p[2]) * 0.08 - e.heading * 1.5, -0.5, 0.5);
-      const pitchRot = V > vr ? 0.34 : 0.02;
-      return { pitch: pitchRot, roll: -e.roll * 1.5, yaw: yawKeep, thr: 1.0, flap: 0.5, brake: false };
+      return { pitch: V > vr ? 0.34 : 0.02, roll: -e.roll * 1.5, yaw: yawKeep, thr: 1.0, flap: 0.5, brake: false };
     }
-
     if (mode === 'auto' && ctx.nextGateIdx < ctx.gates.length) {
       const gt = ctx.gates[ctx.nextGateIdx];
       S.autoPhase = `OTONOM PİLON #${ctx.nextGateIdx + 1}/${ctx.gates.length}`;
-      return flyToPoint(gt.pos.x, gt.pos.y, gt.pos.z, m.spec.Vcruise * 1.04, 40, 0);
+      return flyToPoint(gt.pos.x, gt.pos.y, gt.pos.z, m.spec.Vcruise * 1.04, 38, 0);
     }
-
     if (mode === 'auto' && !S.payloadDropped) {
       const tp = ctx.targetPos;
       const dxT = tp.x - S.p[0], dzT = tp.z - S.p[2];
       const aligned = dxT > 15 && Math.abs(dzT) < 28 && Math.abs(wrap(e.heading)) < 35 * DEG;
       if (!aligned && (dxT < 25 || Math.abs(dzT) > 35)) {
         S.autoPhase = 'HEDEF YAKLAŞMA HİZASI';
-        return flyToPoint(tp.x - 175, 26, tp.z, m.spec.Vcruise * 0.94, 36, 0);
+        return flyToPoint(tp.x - 175, 26, tp.z, m.spec.Vcruise * 0.94, 34, 0);
       }
       S.autoPhase = 'OTONOM CCIP BOMBALAMA';
       const vy = S.v[1], h0 = Math.max(1, S.info.alt);
       const tFall = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * h0))) / G;
       const impX = S.p[0] + S.v[0] * tFall * 0.94;
       const impZ = S.p[2] + S.v[2] * tFall * 0.94;
-      const err = Math.hypot(impX - tp.x, impZ - tp.z);
-      if (err < 3.6 && S.info.alt > 8 && ctx.onAutoDrop) ctx.onAutoDrop();
+      if (Math.hypot(impX - tp.x, impZ - tp.z) < 3.6 && S.info.alt > 8 && ctx.onAutoDrop) ctx.onAutoDrop();
       return flyToPoint(tp.x + 80, 24, tp.z, m.spec.Vcruise * 0.90, 26, 0);
     }
-
-    if (m.spec.vtol) {
-      const padX = -116, padZ = -16;
-      const dPad = Math.hypot(padX - S.p[0], padZ - S.p[2]);
-      if (dPad > 42 && S.vtolMode === 'cruise') {
-        S.autoPhase = 'RTL · VTOL PADE DÖNÜŞ';
-        return flyToPoint(padX, 24, padZ, m.spec.Vcruise * 0.88, 34, 0);
-      }
-      S.vtolMode = 'hover';
-      if (S.onGround && S.info.alt < 0.6) {
-        S.autoPhase = 'VTOL İNİŞ TAMAMLANDI';
-        return { pitch: 0, roll: 0, yaw: 0, rawPitch: 0, rawRoll: 0, rawYaw: 0, thr: 0, vtolVy: 0, flap: 0, brake: true };
-      }
-      S.autoPhase = dPad > 4 ? 'VTOL HOVER HİZALAMA' : 'VTOL DİKEY İNİŞ';
-      const posErrW = [padX - S.p[0], 0, padZ - S.p[2]];
-      const errB = qInvRot(S.q, posErrW);
-      const velB = qInvRot(S.q, [S.v[0], 0, S.v[2]]);
-      const cmdFwd = clamp(errB[0] * 0.085 - velB[0] * 0.14, -0.65, 0.65);
-      const cmdLat = clamp(errB[2] * 0.085 - velB[2] * 0.14, -0.65, 0.65);
-      const vtolVy = dPad > 6 ? clamp((16 - S.info.alt) * 0.4, -2.0, 2.5) : (S.info.alt > 4 ? -2.0 : -0.95);
-      return { pitch: 0, roll: 0, yaw: 0, rawPitch: cmdFwd, rawRoll: cmdLat, rawYaw: 0, thr: 0.45, vtolVy, flap: 0, brake: true };
-    }
-
     if (S.onGround && ctx.wasAirborne) {
       S.autoPhase = 'PİSTTE FRENLEME';
-      const yawKeep = clamp((0 - S.p[2]) * 0.1 - e.heading * 1.6, -0.6, 0.6);
-      return { pitch: 0.08, roll: 0, yaw: yawKeep, thr: 0, flap: 1.0, brake: true };
+      return { pitch: 0.08, roll: 0, yaw: clamp((0 - S.p[2]) * 0.1 - e.heading * 1.6, -0.6, 0.6), thr: 0, flap: 1.0, brake: true };
     }
-    const rwyEntryX = -155;
     const dzR = 0 - S.p[2];
     const onFinal = S.p[0] < -115 && S.p[0] > -460 && Math.abs(S.p[2]) < 36 && Math.abs(wrap(e.heading)) < 38 * DEG;
     if (!onFinal && S.p[0] > -240) {
-      S.autoPhase = 'RTL · PİST 09 YAKLAŞMA DÖNÜŞÜ';
+      S.autoPhase = 'RTL · PİST 09 YAKLAŞMA';
       const sideZ = S.p[2] >= 0 ? 110 : -110;
-      const wpX = S.p[0] > -120 ? -240 : -380;
-      const wpZ = S.p[0] > -200 ? sideZ : 0;
-      return flyToPoint(wpX, 30, wpZ, m.spec.Vcruise * 0.90, 36, 0);
+      return flyToPoint(S.p[0] > -120 ? -240 : -380, 30, S.p[0] > -200 ? sideZ : 0, m.spec.Vcruise * 0.90, 34, 0);
     }
     if (S.p[0] <= -360 || Math.abs(dzR) > 22) {
-      S.autoPhase = 'RTL · SON YAKLAŞMA HİZASI';
-      return flyToPoint(-230, 18, 0, m.stall.Vs * 1.38, 28, 0.5);
+      S.autoPhase = 'RTL · SON HİZA';
+      return flyToPoint(-230, 18, 0, m.stall.Vs * 1.38, 26, 0.5);
     }
     const distToTouch = Math.max(0, -110 - S.p[0]);
-    const glideAlt = Math.max(0.8, distToTouch * 0.085);
-    const cmd = flyToPoint(40, glideAlt, 0, m.stall.Vs * 1.24, 18, 1.0);
+    const cmd = flyToPoint(40, Math.max(0.8, distToTouch * 0.085), 0, m.stall.Vs * 1.24, 18, 1.0);
     if (S.info.alt < 3.2 && S.p[0] > -185) {
       S.autoPhase = 'OTONOM FLARE & İNİŞ';
-      cmd.thr = 0.04;
-      cmd.pitch = clamp(m.trim.elev + 0.16 - S.v[1] * 0.08, -0.3, 0.42);
-      cmd.brake = true;
+      cmd.thr = 0.04; cmd.pitch = clamp(m.trim.elev + 0.16 - S.v[1] * 0.08, -0.3, 0.42); cmd.brake = true;
     } else {
-      S.autoPhase = 'OTONOM SON YAKLAŞMA (FLAP 35°)';
+      S.autoPhase = 'OTONOM SON YAKLAŞMA';
     }
     return cmd;
   }
 
   reset();
-  return { S, step, reset, resetBattery, setVtolMode, fbwa, computeAutoPilot, dropPayload, model: m, gear };
+  return { S, step, reset, resetBattery, fbwa, computeAutoPilot, dropPayload, model: m, gear };
 }

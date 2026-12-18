@@ -175,7 +175,7 @@ function makeBannerTexture() {
   ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 34px system-ui, sans-serif'; ctx.textAlign = 'center';
   ctx.fillText('TEKNOFEST İHA TEST PİSTİ', 256, 58);
   ctx.fillStyle = '#38bdf8'; ctx.font = '600 19px ui-monospace, monospace';
-  ctx.fillText('11 MODEL FİLO · VTOL · OTONOM GÖREV', 256, 96);
+  ctx.fillText('8 ÖZGÜN SABİT KANAT · 6-DOF TEST PİSTİ', 256, 96);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
 }
 
@@ -1007,7 +1007,7 @@ export function buildWorld(scene) {
       ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 52px system-ui, sans-serif'; ctx.textAlign = 'left';
       ctx.fillText('TEKNOFEST İHA AR-GE HANGARI', 205, 114);
       ctx.fillStyle = '#38bdf8'; ctx.font = '600 26px ui-monospace, monospace';
-      ctx.fillText('17 ÖZGÜN MİMARİ · VTOL · EDF JET · 6-DOF TEST MERKEZİ', 205, 168);
+      ctx.fillText('8 ÖZGÜN SABİT KANAT · GERÇEKÇİ 6-DOF TEST MERKEZİ', 205, 168);
     }
     const signTex = new THREE.CanvasTexture(signCanvas); signTex.colorSpace = THREE.SRGBColorSpace;
     const hSign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 0.08), new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.35 }));
